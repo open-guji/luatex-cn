@@ -781,4 +781,73 @@ test_utils.run_test("build_column_gaps: 列末标点归入挤压第 1 级", func
     test_utils.assert_eq(col.gaps[col.tail_idx[2]].shrink_class, "line_end_punct")
 end)
 
+-- ============================================================================
+-- 制表符 (issue #237)
+-- ============================================================================
+test_utils.run_test("tab stop: penalty value encodes the width", function()
+    test_utils.assert_eq(constants.tab_stop_width(constants.PENALTY_TAB_STOP_BASE + 5), 5)
+    test_utils.assert_eq(constants.tab_stop_width(constants.PENALTY_TAB_STOP_BASE), nil)
+    test_utils.assert_eq(constants.tab_stop_width(constants.PENALTY_FORCE_COLUMN), nil)
+    test_utils.assert_eq(constants.tab_stop_width(10000), nil)
+end)
+
+test_utils.run_test("tab stop: penalty only marks the stop as pending", function()
+    local ctx = make_penalty_ctx({ cur_row = 3, cur_y_sp = 3 * 655360 })
+    local p = D.new(constants.PENALTY)
+    D.setfield(p, "penalty", constants.PENALTY_TAB_STOP_BASE + 4)
+    layout_grid._internal.handle_penalty_node(p, ctx, 655360, 0, 0, 10, function() end)
+    test_utils.assert_eq(ctx.pending_tab_stop, 4)
+    test_utils.assert_eq(ctx.cur_row, 3)
+    test_utils.assert_eq(ctx.cur_col, 0)
+end)
+
+test_utils.run_test("tab stop: jumps to the next stop counted from the indent", function()
+    local GH = 655360
+    local apply = layout_grid._internal.apply_tab_stop
+    local flushed = 0
+    local flush = function() flushed = flushed + 1 end
+    -- indent 1, width 5: stops at rows 1, 6, 11, ...; row 3 -> 6
+    local ctx = { cur_row = 3, cur_y_sp = 3 * GH, pending_tab_stop = 5 }
+    test_utils.assert_eq(apply(ctx, 5, 1, GH, 20 * GH, flush), false)
+    test_utils.assert_eq(ctx.cur_row, 6)
+    test_utils.assert_eq(ctx.cur_y_sp, 6 * GH)
+    test_utils.assert_eq(ctx.pending_tab_stop, nil)
+    test_utils.assert_eq(flushed, 1)
+    -- an item longer than one stop goes on to the stop after: row 8 -> 11
+    ctx.cur_row, ctx.cur_y_sp = 8, 8 * GH
+    apply(ctx, 5, 1, GH, 20 * GH, flush)
+    test_utils.assert_eq(ctx.cur_row, 11)
+end)
+
+test_utils.run_test("tab stop: no move at a stop or at the column start", function()
+    local GH = 655360
+    local apply = layout_grid._internal.apply_tab_stop
+    local flushed = 0
+    local flush = function() flushed = flushed + 1 end
+    local ctx = { cur_row = 6, cur_y_sp = 6 * GH }
+    apply(ctx, 5, 1, GH, 20 * GH, flush)
+    test_utils.assert_eq(ctx.cur_row, 6)
+    ctx.cur_row, ctx.cur_y_sp = 1, GH
+    apply(ctx, 5, 1, GH, 20 * GH, flush)
+    test_utils.assert_eq(ctx.cur_row, 1)
+    test_utils.assert_eq(flushed, 0)
+end)
+
+test_utils.run_test("tab stop: past the last stop the column wraps", function()
+    local GH = 655360
+    local ctx = { cur_row = 17, cur_y_sp = 17 * GH }
+    local wrapped = layout_grid._internal.apply_tab_stop(ctx, 5, 1, GH, 20 * GH, function() end)
+    test_utils.assert_eq(wrapped, true)
+end)
+
+test_utils.run_test("tab stop: a pending note half-column is settled first", function()
+    local GH = 655360
+    -- note ended on the right sub-column using 2 rows from row 3
+    local ctx = { cur_row = 3, cur_y_sp = 3 * GH,
+        textflow_pending_sub_col = 1, textflow_pending_row_used = 2 }
+    layout_grid._internal.apply_tab_stop(ctx, 4, 0, GH, 20 * GH, function() end)
+    test_utils.assert_eq(ctx.textflow_pending_sub_col, nil)
+    test_utils.assert_eq(ctx.cur_row, 8)
+end)
+
 print("\nAll core/layout-grid-test tests passed!")

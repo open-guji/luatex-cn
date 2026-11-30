@@ -690,6 +690,27 @@ constants.PENALTY_BLANK_PAGE = -10011
 --- no border, no banxin and no running header / page number (补页样式=空白).
 constants.PENALTY_BLANK_PAGE_PLAIN = -10012
 
+--- Tab stop (制表符, issue #237): the next content starts at the next tab
+--- stop of the column. Stops sit every N cells from the paragraph indent;
+--- N is encoded in the penalty value as PENALTY_TAB_STOP_BASE + N
+--- (N = 1..PENALTY_TAB_STOP_MAX). It is a positive (no-break) penalty: a
+--- value <= -10000 would make TeX's line breaker end the line there. At a stop already (column start, or an
+--- item that exactly fills its cells) nothing moves; past the last stop of
+--- the column the next content goes to the next column.
+--- Used by: \制表符[N] / \TabStop[N]
+constants.PENALTY_TAB_STOP_BASE = 10100
+constants.PENALTY_TAB_STOP_MAX = 899
+
+--- Decode a tab-stop penalty value.
+-- @param p_val (number) Penalty value
+-- @return (number|nil) Tab width in cells, or nil if not a tab stop
+function constants.tab_stop_width(p_val)
+    if type(p_val) ~= "number" then return nil end
+    local n = p_val - constants.PENALTY_TAB_STOP_BASE
+    if n >= 1 and n <= constants.PENALTY_TAB_STOP_MAX then return n end
+    return nil
+end
+
 --- Page fill marker: Allow page break, used in page splitting
 --- Note: This keeps standard TeX value for compatibility
 constants.PENALTY_PAGE_FILL = -10000

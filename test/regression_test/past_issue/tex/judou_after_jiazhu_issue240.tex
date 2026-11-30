@@ -1,0 +1,23 @@
+% Issue #240: 夹注后紧跟的正文标点，句读模式下画到了夹注末字的右下角
+% https://github.com/open-guji/luatex-cn/issues/240
+%
+% \夹注{...}。 里的「。」属于正文，句读模式下却挂在夹注最后一个字上：
+% 夹注常在左小列结束，标记落在左小列字的右下角，压住右小列的字。
+% 修复后它和普通正文句读一样，画在整个夹注之后、正文列的右下位置；
+% 夹注里自己的标点仍挂在夹注字上。三列：夹注右小列收尾、左小列收尾、单小列。
+\documentclass{ltc-guji}
+\setmainfont{TW-Kai}
+\关闭分页
+\句读模式
+\judouSetup{ judou-pos = right-bottom, judou-color = red }
+
+\title{夹注后句读}
+\chapter{夹注后句读}
+
+\begin{document}
+\begin{正文}
+病人脈\夹注{一作脈病人不病名曰行尸以無王氣卒眩仆}，死。\par
+病人脈\夹注{一作脈病人不病名曰行尸以無王氣卒眩}，死。\par
+病人脈\夹注{一作脈病人，不病。}。死不治。\par
+\end{正文}
+\end{document}

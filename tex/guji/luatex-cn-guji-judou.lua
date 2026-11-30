@@ -386,7 +386,30 @@ function judou.handle_judou_mode(head, t, ptype, last_visible)
             local marker = judou.create_judou_decorate_marker(replacement_code, font_id)
 
             if marker then
-                D.insert_after(head, last_visible, marker)
+                -- The marker belongs to whatever text the punctuation was in,
+                -- not to its anchor glyph: a body-text 。 right after \夹注
+                -- anchors on the note's last glyph, yet it is body punctuation
+                -- and must not be laid out as part of the note (issue #240).
+                -- Carry the punctuation's own 夹注 attribute so textflow can
+                -- tell the two apart.
+                if constants.ATTR_JIAZHU then
+                    local jz = D.get_attribute(t, constants.ATTR_JIAZHU)
+                    if jz then
+                        D.set_attribute(marker, constants.ATTR_JIAZHU, jz)
+                    else
+                        D.unset_attribute(marker, constants.ATTR_JIAZHU)
+                    end
+                end
+                -- Go past marks already hung on the same glyph, so the
+                -- note's own 。 stays before a body 。 that follows it.
+                local after = last_visible
+                local nxt = D.getnext(after)
+                while nxt and nxt ~= t and D.getid(nxt) == constants.GLYPH
+                    and (D.get_attribute(nxt, constants.ATTR_DECORATE_ID) or 0) > 0 do
+                    after = nxt
+                    nxt = D.getnext(after)
+                end
+                D.insert_after(head, after, marker)
                 dbg.log(string.format("Added mark %s after anchor node %s",
                     (replacement_code == REPLACEMENT_JU and "JU" or "DOU"), tostring(last_visible)))
             end

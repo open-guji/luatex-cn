@@ -1924,6 +1924,33 @@ local function handle_glyph_node(t, ctx, col_buffer, layout_map, grid_height,
             dec_band = ctx.last_char_band or ctx.cur_band
         end
 
+        local tail = ctx.textflow_tail_anchor
+        if tail and ctx.textflow_tail_next == t then
+            -- Body-text judou mark right after a 夹注 (\夹注{...}。): hang it
+            -- on the note's right sub-column tail, like a note mark there, so
+            -- it sits below the note at the outer edge (issue #240).
+            local te = tail.entry
+            local tail_y_sp = te.y_sp + tail.cell_height
+            -- Size and offset the mark like the note's own marks: its em-based
+            -- offset is resolved against this font, and at body size it would
+            -- be pushed out of the column.
+            if constants.ATTR_DECORATE_FONT and D.getid(tail.node) == constants.GLYPH then
+                D.set_attribute(t, constants.ATTR_DECORATE_FONT, D.getfield(tail.node, "font"))
+            end
+            layout_map[t] = {
+                page = te.page,
+                col = te.col,
+                band = te.band,
+                y_sp = tail_y_sp,
+                band_y_offset_sp = te.band_y_offset_sp,
+                sub_col = te.sub_col,
+                cell_height = tail.cell_height,
+                x = te.x,
+                y = h.compute_y(tail_y_sp, te.band_y_offset_sp, ctx),
+            }
+            return
+        end
+
         local dec_band_y_off = ctx.band_y_offsets_sp[dec_band] or 0
         local map_entry = {
             page = dec_page,
@@ -1940,6 +1967,7 @@ local function handle_glyph_node(t, ctx, col_buffer, layout_map, grid_height,
         layout_map[t] = map_entry
         -- DO NOT increment cur_row - marker is zero-width overlay
     else
+        ctx.textflow_tail_anchor = nil
         -- Detect line change and clear temporary indents
         if ctx.cur_row ~= ctx.last_glyph_row then
             style_registry.pop_temporary()
@@ -2860,6 +2888,8 @@ local function calculate_grid_positions(head, grid_height, line_limit, n_column,
 
             t = textflow.place_nodes(ctx, t, layout_map, place_params, callbacks)
             ctx.page_has_content = true
+            -- The note's tail anchor only serves a mark that directly follows it.
+            ctx.textflow_tail_next = t
 
             if not t then break end
             goto start_of_loop

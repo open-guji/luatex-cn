@@ -288,6 +288,41 @@ end
 -- scale 因子必须一起缓存：它是相对*原*字体算的，命中缓存时已拿不到原字体 size。
 local scaled_font_cache = {}
 
+local SCALED_CHAR_KEYS = { "width", "height", "depth", "italic" }
+
+--- 按比例缩放字体的字形尺寸（浅拷贝每个字，只换尺寸字段）
+-- @param chars (table|nil) 原字体 characters
+-- @param scale (number) 缩放比例
+-- @return (table|nil) 新 characters 表
+local function scale_characters(chars, scale)
+    if not chars or scale == 1 then return chars end
+    local out = {}
+    for code, ch in pairs(chars) do
+        local c = {}
+        for k, v in pairs(ch) do c[k] = v end
+        for _, key in ipairs(SCALED_CHAR_KEYS) do
+            local v = ch[key]
+            if type(v) == "number" then c[key] = math.floor(v * scale + 0.5) end
+        end
+        out[code] = c
+    end
+    return out
+end
+
+--- 按比例缩放字体参数（quad、x_height、space…，均为 sp）
+local function scale_parameters(params, scale)
+    if not params or scale == 1 then return params end
+    local out = {}
+    for k, v in pairs(params) do
+        if type(v) == "number" and k ~= "slant" then
+            out[k] = math.floor(v * scale + 0.5)
+        else
+            out[k] = v
+        end
+    end
+    return out
+end
+
 --- 取得缩放后的字体 id 与缩放系数
 -- @param font_id (number) 原字体 id
 -- @param params (table) 含 font_size（dimen 字符串/数值）或 font_scale（数值）
@@ -327,6 +362,12 @@ local function get_scaled_font(font_id, params)
     else
         new_font_data.size = math.floor(current_font_data.size * scale + 0.5)
     end
+    -- 字形尺寸也要按比例缩放（issue #226）：只改 size 不改字宽时，新字体
+    -- 「12pt 字号、28pt 字宽」，与原字体共用同一份嵌入字体，PDF 的 /W
+    -- 被写成 2333（应为 1000）。横排编码下每字单独定位看不出来，但文字
+    -- 提取按 /W 算字宽，竖排编码（Identity-V）下字形还会按 /W 错位。
+    new_font_data.characters = scale_characters(current_font_data.characters, scale)
+    new_font_data.parameters = scale_parameters(current_font_data.parameters, scale)
     local new_id = font.define(new_font_data)
     scaled_font_cache[ckey] = { fid = new_id, scale = scale }
     return new_id, scale

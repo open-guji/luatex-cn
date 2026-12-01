@@ -188,6 +188,14 @@ jobs:
         # 曾只改字号不改字宽，/W 被写成 2333（issue #226）
         run: python3 test/pdf_width_test.py
 
+      - name: Run vertical encoding tests
+        # 不依赖基线图像的自校验：中文字体以竖排编码（Identity-V）嵌入后，按 PDF
+        # 规范算出的每个字的画字位置与关掉竖排编码时一致；pdf-vertical=false 能关掉；
+        # 装了 pypdfium2 时再断言一列正文复制出来是一行（issue #226）
+        run: |
+          pip install pypdfium2 || true
+          python3 test/vertical_encoding_test.py
+
       - name: Run Chinese value tests
         # 不依赖基线图像的自校验：choice / 布尔 key 都登记了中文取值兜底，
         # 且 对齐=顶、显示=是、页码位置=内侧 等中文值真正设到内部变量（issue #85）

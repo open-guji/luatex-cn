@@ -650,6 +650,24 @@ end
 
 ---
 
+### 4.7 竖排编码（Identity-V）：字从竖排原点画，改字形前后都要想到它
+
+中文字体默认以 `/Identity-V` 嵌入（issue #226，`fonts/luatex-cn-font-vertical.lua`），
+阅读器从竖排原点画字：横排原点 = 竖排原点 − (W/2, 0.88 em)。引擎在 `pre_shipout_filter`
+里给这些字加 `xoffset += 字宽/2`、`yoffset += 0.88×字号`，并在每个字前插空的 direct
+pdf 字面量截断 TJ（否则同一基线相邻两字被并进一个 TJ，按竖向推进画错）。
+
+- **不要设 `writingmode = "vertical"`**：LuaTeX 会把一列并成一个 TJ，调整量符号反了，字叠在一起。
+- **/W 必须对**：阅读器按 /W 算 W/2。缩放字体只改 size 不改字宽，/W 就错（见第 2 步 #244）。
+- **Lua 里 `font.define` 的字体 `font.getfont` 拿不到**（3.4）：模块包了一层 `font.define`，
+  定义时就记下字号字宽；否则版心页码不补偿，画偏半格。这个 bug 第一遍编译看不出来
+  （页码第二遍读 .aux 后才走缩放字体），测试要编译两遍。
+- **开关是文档类选项** `pdf-vertical=false` / `竖排编码=否`：字体在文档类里就载入了，
+  导言区 key 来不及。测试里关掉用 `\PassOptionsToPackage{pdf-vertical=false}{fonts/luatex-cn-font-autodetect}`，
+  不能直接改 `enabled`（包载入时会按选项重设）。
+- **回归基线**：poppler（pdftoppm）画竖排编码有亚像素取整差，与横排编码差 ≤1 像素；
+  MuPDF、PDFium 逐像素相同。判断位置对不对看 `test/vertical_encoding_test.py`（按规范算原点），别看像素。
+
 ## 五、 参数传递链路
 
 ### 5.1 完整链路示例

@@ -99,6 +99,10 @@
   fontdetect~=~require("fonts.luatex-cn-font-autodetect")
 }
 
+% 竖排 PDF 编码（Identity-V，issue #226）：中文字体以竖排编码嵌入，
+% 阅读器按列取字，复制一列不再「每字一行」。见 luatex-cn-font-vertical.lua
+\lua_now:e { require("fonts.luatex-cn-font-vertical").register() }
+
 \tl_new:N \l__luatexcn_autodetect_font_name_tl
 
 

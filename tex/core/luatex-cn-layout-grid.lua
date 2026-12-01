@@ -1304,8 +1304,11 @@ _internal.handle_penalty_node = handle_penalty_node
 
 --- Move to the next tab stop (制表符, issue #237).
 -- Stops sit every n cells from the paragraph indent (origin_rows), so items
--- line up across columns. At a stop already: stay. Past the column's last
--- stop: wrap, the next column starts at a stop.
+-- line up across columns. Like a typewriter tab, it always moves to the next
+-- stop strictly below the text, also when an item exactly fills its cells
+-- (otherwise that item and the next one run together). Only at the column
+-- start (nothing placed yet) it stays. Past the column's last stop: wrap,
+-- the next column starts at a stop.
 -- @return (boolean) true if the column wrapped
 local function apply_tab_stop(ctx, n, origin_rows, grid_height, col_height_sp, flush_fn)
     ctx.pending_tab_stop = nil
@@ -1314,8 +1317,7 @@ local function apply_tab_stop(ctx, n, origin_rows, grid_height, col_height_sp, f
     local origin = math.max(origin_rows or 0, 0) * grid_height
     local d = ctx.cur_y_sp - origin
     if d <= 0 then return false end
-    local target = origin + math.ceil(d / step - 1e-9) * step
-    if target == ctx.cur_y_sp then return false end
+    local target = origin + (math.floor(d / step + 1e-9) + 1) * step
     -- Close the run before the jump: natural mode re-lays a column buffer
     -- out from its first entry and would otherwise squeeze the gap away.
     flush_fn()

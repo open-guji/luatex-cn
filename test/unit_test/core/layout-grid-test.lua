@@ -819,16 +819,19 @@ test_utils.run_test("tab stop: jumps to the next stop counted from the indent", 
     test_utils.assert_eq(ctx.cur_row, 11)
 end)
 
-test_utils.run_test("tab stop: no move at a stop or at the column start", function()
+test_utils.run_test("tab stop: an item exactly filling its cells still gets a gap", function()
     local GH = 655360
-    local apply = layout_grid._internal.apply_tab_stop
-    local flushed = 0
-    local flush = function() flushed = flushed + 1 end
     local ctx = { cur_row = 6, cur_y_sp = 6 * GH }
-    apply(ctx, 5, 1, GH, 20 * GH, flush)
-    test_utils.assert_eq(ctx.cur_row, 6)
-    ctx.cur_row, ctx.cur_y_sp = 1, GH
-    apply(ctx, 5, 1, GH, 20 * GH, flush)
+    layout_grid._internal.apply_tab_stop(ctx, 5, 1, GH, 20 * GH, function() end)
+    test_utils.assert_eq(ctx.cur_row, 11)
+end)
+
+test_utils.run_test("tab stop: no move at the column start", function()
+    local GH = 655360
+    local flushed = 0
+    local ctx = { cur_row = 1, cur_y_sp = GH }
+    layout_grid._internal.apply_tab_stop(ctx, 5, 1, GH, 20 * GH,
+        function() flushed = flushed + 1 end)
     test_utils.assert_eq(ctx.cur_row, 1)
     test_utils.assert_eq(flushed, 0)
 end)

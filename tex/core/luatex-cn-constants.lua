@@ -694,8 +694,9 @@ constants.PENALTY_BLANK_PAGE_PLAIN = -10012
 --- stop of the column. Stops sit every N cells from the paragraph indent;
 --- N is encoded in the penalty value as PENALTY_TAB_STOP_BASE + N
 --- (N = 1..PENALTY_TAB_STOP_MAX). It is a positive (no-break) penalty: a
---- value <= -10000 would make TeX's line breaker end the line there. At a stop already (column start, or an
---- item that exactly fills its cells) nothing moves; past the last stop of
+--- value <= -10000 would make TeX's line breaker end the line there. It always
+--- moves to the next stop below the text (an item that exactly fills its cells
+--- still gets a gap); at the column start nothing moves; past the last stop of
 --- the column the next content goes to the next column.
 --- Used by: \制表符[N] / \TabStop[N]
 constants.PENALTY_TAB_STOP_BASE = 10100

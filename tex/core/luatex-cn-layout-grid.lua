@@ -2767,7 +2767,7 @@ local function calculate_grid_positions(head, grid_height, line_limit, n_column,
         -- 制表符 (issue #237): the content after a tab stop starts at the next stop
         if ctx.pending_tab_stop and (id == constants.GLYPH or id == constants.HLIST
                 or id == constants.VLIST)
-                and not ((D.get_attribute(t, constants.ATTR_DECORATE_ID) or 0) > 0) then
+                and (D.get_attribute(t, constants.ATTR_DECORATE_ID) or 0) <= 0 then
             local wrapped = apply_tab_stop(ctx, ctx.pending_tab_stop, base_indent,
                 grid_height, effective_col_height_sp, do_flush)
             if wrapped then

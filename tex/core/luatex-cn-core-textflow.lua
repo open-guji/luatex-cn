@@ -179,7 +179,14 @@ function textflow.collect_nodes(start_node, opts)
             end
         end
 
-        if is_decorate then
+        if is_decorate and #nodes > 0
+            and D.get_attribute(temp_t, constants.ATTR_JIAZHU) ~= 1 then
+            -- A judou marker for body-text punctuation right after the note
+            -- (\夹注{...}。): it belongs to the main text, so end the note
+            -- here and let the body path place it after the whole note,
+            -- instead of on the note's last glyph (issue #240).
+            break
+        elseif is_decorate then
             -- Associate decorate marker with the last content glyph
             if last_content_node then
                 if not decorate_map[last_content_node] then
@@ -785,6 +792,19 @@ local function place_textflow_segment(ctx, nodes, layout_map, params, callbacks,
 
             layout_map[node_info.node] = entry
 
+            -- Remember the lowest glyph of the right sub-column (or of a
+            -- single-column note): a body-text judou mark that directly
+            -- follows the note is drawn at its right-bottom, i.e. at the
+            -- outer edge below the note, instead of on the note's last glyph
+            -- in the left sub-column where it covers the right one (#240).
+            if not is_tb_block and (node_info.sub_col == nil or node_info.sub_col == 1) then
+                local tail = ctx.textflow_tail_anchor
+                if not tail or tail.chunk ~= chunk or entry.y_sp >= tail.entry.y_sp then
+                    ctx.textflow_tail_anchor = { entry = entry, cell_height = node_cell_h, chunk = chunk,
+                        node = node_info.node }
+                end
+            end
+
             -- Track node for cell vertical-align (textflow bypasses col_buffer/flush_buffer)
             if ctx.cell_valign_nodes then
                 ctx.cell_valign_nodes[#ctx.cell_valign_nodes + 1] = node_info.node
@@ -861,6 +881,7 @@ function textflow.place_nodes(ctx, start_node, layout_map, params, callbacks)
         callbacks.debug(string.format("  [layout] TEXTFLOW DETECTED: node=%s", tostring(start_node)))
     end
     callbacks.flush()
+    ctx.textflow_tail_anchor = nil
     -- Recover original paragraph indent from style stack.
     -- params.base_indent/first_indent may be polluted by forced indent (\相对抬头).
     local orig_base_indent = params.base_indent

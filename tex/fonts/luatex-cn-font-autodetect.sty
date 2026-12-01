@@ -99,6 +99,12 @@
   fontdetect~=~require("fonts.luatex-cn-font-autodetect")
 }
 
+% 竖排标点复制还原（issue #226）：开了 vert 的字体，竖排形式码位
+% （﹁ ︻ ︑ …）在 PDF 里映射回横排原字，复制出「」【】、。
+\lua_now:e {
+  require("fonts.luatex-cn-font-tounicode").register()
+}
+
 \tl_new:N \l__luatexcn_autodetect_font_name_tl
 
 

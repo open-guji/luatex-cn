@@ -330,6 +330,8 @@ local function reset_column_transient_state(ctx)
     -- Callers that need indent reset should do ctx.cur_column_indent = 0 explicitly.
     ctx.textflow_pending_sub_col = nil
     ctx.textflow_pending_row_used = nil
+    -- A new column starts at a tab stop already (issue #237)
+    ctx.pending_tab_stop = nil
 end
 
 --- Wrap cursor to next column (and page if needed)
@@ -1260,7 +1262,12 @@ _internal.handle_penalty_breaks = handle_penalty_breaks
 -- handle_penalty_breaks for a unified penalty dispatch.
 local function handle_penalty_node(t, ctx, grid_height, indent, interval, p_cols, flush_fn)
     local p_val = D.getfield(t, "penalty")
-    if p_val == constants.PENALTY_SMART_BREAK then
+    local tab_n = constants.tab_stop_width(p_val)
+    if tab_n then
+        -- 制表符 (issue #237): resolved at the next content node, where the
+        -- paragraph indent (the origin of the stops) is known.
+        ctx.pending_tab_stop = tab_n
+    elseif p_val == constants.PENALTY_SMART_BREAK then
         -- Smart column break: only break if next node is NOT textflow
         local next_node = D.getnext(t)
         if next_node then
@@ -1294,6 +1301,34 @@ local function handle_penalty_node(t, ctx, grid_height, indent, interval, p_cols
     end
 end
 _internal.handle_penalty_node = handle_penalty_node
+
+--- Move to the next tab stop (制表符, issue #237).
+-- Stops sit every n cells from the paragraph indent (origin_rows), so items
+-- line up across columns. Like a typewriter tab, it always moves to the next
+-- stop strictly below the text, also when an item exactly fills its cells
+-- (otherwise that item and the next one run together). Only at the column
+-- start (nothing placed yet) it stays. Past the column's last stop: wrap,
+-- the next column starts at a stop.
+-- @return (boolean) true if the column wrapped
+local function apply_tab_stop(ctx, n, origin_rows, grid_height, col_height_sp, flush_fn)
+    ctx.pending_tab_stop = nil
+    flush_textflow_pending(ctx, grid_height)
+    local step = n * grid_height
+    local origin = math.max(origin_rows or 0, 0) * grid_height
+    local d = ctx.cur_y_sp - origin
+    if d <= 0 then return false end
+    local target = origin + (math.floor(d / step + 1e-9) + 1) * step
+    -- Close the run before the jump: natural mode re-lays a column buffer
+    -- out from its first entry and would otherwise squeeze the gap away.
+    flush_fn()
+    if target >= col_height_sp then
+        return true
+    end
+    ctx.cur_y_sp = target
+    ctx.cur_row = math.floor(target / grid_height + 0.5)
+    return false
+end
+_internal.apply_tab_stop = apply_tab_stop
 
 --- Get grid width for free mode column tracking
 local function get_free_mode_grid_width(params)
@@ -2729,6 +2764,24 @@ local function calculate_grid_positions(head, grid_height, line_limit, n_column,
             end
         else
             apply_indentation(ctx, indent)
+        end
+
+        -- 制表符 (issue #237): the content after a tab stop starts at the next stop
+        if ctx.pending_tab_stop and (id == constants.GLYPH or id == constants.HLIST
+                or id == constants.VLIST)
+                and (D.get_attribute(t, constants.ATTR_DECORATE_ID) or 0) <= 0 then
+            local wrapped = apply_tab_stop(ctx, ctx.pending_tab_stop, base_indent,
+                grid_height, effective_col_height_sp, do_flush)
+            if wrapped then
+                do_flush("wrap")
+                accumulate_free_mode_col_width(ctx, params)
+                wrap_to_next_column(ctx, p_cols, interval, grid_height, base_indent, true, false)
+                indent, r_indent, effective_limit, effective_col_height_sp, tb_w, tb_h,
+                    base_indent, first_indent, block_id =
+                    resolve_node_indent(t, id, ctx, block_start_cols, grid_height, line_limit)
+                indent = get_indent_for_current_pos(ctx, block_start_cols, block_id, base_indent, first_indent)
+                apply_indentation(ctx, indent)
+            end
         end
 
         -- Check for Column (单列排版) first

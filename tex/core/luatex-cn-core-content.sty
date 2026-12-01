@@ -63,6 +63,7 @@
 
 % Band (分栏) mode: divide page into horizontal bands
 \int_new:N \l__luatexcn_content_n_bands_int
+\int_new:N \l__luatexcn_content_tab_stop_int
 \tl_new:N \l__luatexcn_content_band_gap_tl
 \tl_new:N \l__luatexcn_content_band_mode_tl
 \tl_new:N \l__luatexcn_content_band_heights_tl
@@ -220,6 +221,10 @@
     % (each source newline = one column break in PDF output)
     digital-mode .bool_set:N = \l__luatexcn_content_digital_mode_bool,
     digital-mode .initial:n = false,
+
+    % 制表符间距（issue #237）：\制表符 不带参数时，相邻两个制表位相隔的格数
+    tab-stop .int_set:N = \l__luatexcn_content_tab_stop_int,
+    tab-stop .initial:n = 4,
 
     % Band (分栏) settings: divide page into horizontal bands
     % Each band contains vertical columns flowing right-to-left
@@ -479,6 +484,27 @@
     \ignorespaces
   }
 
+% TabStop Command (制表符, issue #237) - the next content starts at the next
+% tab stop of the column. Stops sit every N cells from the paragraph indent,
+% so items (e.g. the herbs of a 方剂) line up across columns. An item longer
+% than N cells goes on to the stop after; at a stop already (column start)
+% nothing moves, so a wrapped item never starts a column with blanks.
+% Syntax: \TabStop or \TabStop[N]  (N defaults to the tab-stop key, 4)
+% Encoded as \penalty(10100+N), see constants.PENALTY_TAB_STOP_BASE.
+\NewDocumentCommand{\TabStop}{ O{ \l__luatexcn_content_tab_stop_int } }
+  {
+    \int_compare:nNnTF { #1 } < { 1 }
+      { \msg_warning:nnn { luatexcn / content } { bad-tab-stop } { #1 } }
+      {
+        \int_compare:nNnTF { #1 } > { 899 }
+          { \msg_warning:nnn { luatexcn / content } { bad-tab-stop } { #1 } }
+          { \penalty \int_eval:n { 10100 + (#1) } \relax }
+      }
+    \ignorespaces
+  }
+\msg_new:nnn { luatexcn / content } { bad-tab-stop }
+  { 制表符间距须为~1~到~899~格的整数，收到~'#1'，已忽略。 }
+
 % MissingChar Command - inserts a white square (U+25A1 □) as placeholder for missing/illegible characters
 % Syntax: \MissingChar or \MissingChar[n]  (n = number of missing characters, default 1)
 \NewDocumentCommand{\MissingChar}{ O{1} }
@@ -629,6 +655,8 @@
 % ============================================================
 % Simplified Chinese / 简体
 \NewCommandCopy{\空格}{\Space}
+\NewCommandCopy{\制表符}{\TabStop}
+\NewCommandCopy{\製表符}{\TabStop}
 \NewCommandCopy{\缺字}{\MissingChar}
 \NewCommandCopy{\横置}{\Sideways}
 \NewCommandCopy{\橫置}{\Sideways}
@@ -700,6 +728,7 @@
     版心比例 .tl_set:N = \l__luatexcn_content_banxin_ratio_tl,
     布局模式 .tl_set:N = \l__luatexcn_content_layout_mode_tl,
     忽略空格 .bool_set:N = \l__luatexcn_content_ignore_spaces_bool,
+    制表间距 .meta:n = { tab-stop = {#1} },
     字间隙 .tl_set:N = \l__luatexcn_content_inter_cell_gap_tl,
     字格高 .tl_set:N = \l__luatexcn_content_cell_height_tl,
     字格宽 .tl_set:N = \l__luatexcn_content_cell_width_tl,
@@ -746,6 +775,7 @@
     行間距 .meta:n = { column-spacing-top = #1, column-spacing-bottom = #1 },
     段間距 .tl_set:N = \l__luatexcn_content_para_spacing_tl,
     數字模式 .bool_set:N = \l__luatexcn_content_digital_mode_bool,
+    製表間距 .meta:n = { tab-stop = {#1} },
     縮進 .tl_set:N = \l__luatexcn_content_indent_tl,
     首行縮進 .tl_set:N = \l__luatexcn_content_first_indent_tl,
     分欄 .int_set:N = \l__luatexcn_content_n_bands_int,

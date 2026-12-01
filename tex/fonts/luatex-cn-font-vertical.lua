@@ -148,7 +148,7 @@ end
 local registered = false
 
 function vertical.register()
-    if registered then return end
+    if registered or not vertical.enabled then return end -- 关掉时什么都不挂
     if not (luatexbase and luatexbase.add_to_callback) then return end
     luatexbase.add_to_callback("luaotfload.patch_font", vertical.patch,
         "luatex-cn.vertical-identity")
@@ -157,7 +157,7 @@ function vertical.register()
     -- 所有 font.define 都经过这里：luaotfload 载入的字体、版心缩放字体、
     -- 回退链字体。font.define(tbl) 或 font.define(id, tbl) 两种写法都有。
     local define = font.define
-    font.define = function(a, ...)
+    font.define = function(a, ...) -- luacheck: ignore 122
         local fid = define(a, ...)
         if type(a) == "table" then
             remember(fid, a)

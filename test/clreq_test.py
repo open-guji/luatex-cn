@@ -959,13 +959,13 @@ def run_vertical_assertions(cols):
 
     # ---- ⑥ 解析器：cm 缩放字形的坐标（锁住解析器对 cm 级联的跟踪）
     #      脚注标号组以 q <sx> 0 0 <sy> <ox> <oy> cm 缩放绘制，Tm 里只有
-    #      页面原点常量。若解析器不跟踪 cm，︻一︼ 会读到左上角、脱离本列，
+    #      页面原点常量。若解析器不跟踪 cm，【一】 会读到左上角、脱离本列，
     #      下面两条都会失败。
     col = find_column(cols, "标号位置")
     r.check("cm 缩放解析",
             f"标号组按真实坐标落回本列原位：列文本 = {col.text[:12]}…",
-            "丙︻一︼丁" in col.text)
-    j = col.index_of("︻")
+            "丙【一】丁" in col.text)   # 竖排形 ︻︼ 复制还原为【】（issue #226）
+    j = col.index_of("【")
     hanzi_em = col.glyphs[col.index_of("丙")][2]
     marker_ems = [col.glyphs[k][2] for k in (j, j + 1, j + 2)]
     r.check("cm 缩放解析",

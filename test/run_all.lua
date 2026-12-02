@@ -68,6 +68,7 @@ local tests = {
 
     -- Plugin/Feature layer: fonts
     "test/unit_test/fonts/luatex-cn-font-autodetect-test.lua",
+    "test/unit_test/fonts/luatex-cn-font-vertical-test.lua",
     "test/unit_test/fonts/luatex-cn-font-fallback-test.lua",
     "test/unit_test/fonts/luatex-cn-font-tounicode-test.lua",
 }

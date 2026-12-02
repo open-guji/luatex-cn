@@ -361,4 +361,47 @@ test_utils.run_test("place: judou mark in an n_char note carries the note row he
     test_utils.assert_eq(m.sub_col, anchor.sub_col)
 end)
 
+-- Issue #240: a judou marker for body punctuation right after the note
+-- (no ATTR_JIAZHU) ends the note; the note's own marker stays in it.
+local function make_marker(in_note)
+    local m = D.new(constants.GLYPH)
+    D.set_attribute(m, constants.ATTR_DECORATE_ID, 1)
+    if in_note then
+        D.set_attribute(m, constants.ATTR_JIAZHU, 1)
+    else
+        D.unset_attribute(m, constants.ATTR_JIAZHU)
+    end
+    return m
+end
+
+test_utils.run_test("collect_nodes: body judou marker after note ends it (issue #240)", function()
+    local a, b = make_tf_glyph(), make_tf_glyph()
+    local note_mark, body_mark = make_marker(true), make_marker(false)
+    local body = D.new(constants.GLYPH)
+    D.unset_attribute(body, constants.ATTR_JIAZHU)
+    D.setnext(a, b); D.setnext(b, note_mark); D.setnext(note_mark, body_mark); D.setnext(body_mark, body)
+    local nodes, next_t, _, dmap = textflow.collect_nodes(a)
+    test_utils.assert_eq(#nodes, 2)
+    test_utils.assert_eq(next_t, body_mark, "body marker must be left to the body path")
+    test_utils.assert_eq(dmap[b] and #dmap[b], 1)
+    test_utils.assert_eq(dmap[b][1], note_mark)
+end)
+
+test_utils.run_test("place: records right sub-column tail for a following body mark (issue #240)", function()
+    local ctx, params, callbacks = make_env()
+    local nodes = {}
+    for i = 1, 5 do nodes[i] = make_tf_glyph() end
+    local layout_map = {}
+    textflow._internal.place_textflow_segment(ctx, nodes, layout_map, params, callbacks, nil)
+    local tail = ctx.textflow_tail_anchor
+    test_utils.assert_true(tail ~= nil, "tail anchor not recorded")
+    test_utils.assert_eq(tail.entry.sub_col, 1)
+    for _, n in ipairs(nodes) do
+        local e = layout_map[n]
+        if e.sub_col == 1 then
+            test_utils.assert_true(e.y_sp <= tail.entry.y_sp, "tail must be the lowest right glyph")
+        end
+    end
+end)
+
 print("\nAll textflow tests passed!")

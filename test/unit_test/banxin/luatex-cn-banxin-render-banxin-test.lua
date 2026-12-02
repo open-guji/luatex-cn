@@ -222,6 +222,33 @@ local function with_font_mock(fn)
     if not ok then error(err, 0) end
 end
 
+test_utils.run_test("get_scaled_font: 新字体的字宽、参数按比例缩放（issue #226 的 /W）", function()
+    local orig_getfont, orig_define = font.getfont, font.define
+    local defined
+    font.getfont = function(id)
+        if id == 8 then
+            return { size = 655360 * 2,
+                     characters = { [0x4E00] = { width = 655360 * 2, height = 100, index = 5 } },
+                     parameters = { quad = 655360 * 2, slant = 0 } }
+        end
+    end
+    font.define = function(data) defined = data; return 200 end
+    for k in pairs(internal.scaled_font_cache) do internal.scaled_font_cache[k] = nil end
+    local ok, err = pcall(function()
+        local _, scale = internal.get_scaled_font(8, { font_size = "10pt" })
+        test_utils.assert_eq(scale, 0.5)
+        test_utils.assert_eq(defined.size, 655360)
+        -- 字宽 / 字号 仍是 1em：PDF 的 /W 写成 1000
+        test_utils.assert_eq(defined.characters[0x4E00].width, 655360)
+        test_utils.assert_eq(defined.characters[0x4E00].height, 50)
+        test_utils.assert_eq(defined.characters[0x4E00].index, 5)
+        test_utils.assert_eq(defined.parameters.quad, 655360)
+    end)
+    font.getfont, font.define = orig_getfont, orig_define
+    for k in pairs(internal.scaled_font_cache) do internal.scaled_font_cache[k] = nil end
+    if not ok then error(err, 0) end
+end)
+
 test_utils.run_test("get_scaled_font: 无缩放参数时原样返回", function()
     with_font_mock(function(calls)
         local fid, scale = internal.get_scaled_font(7, {})

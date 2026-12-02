@@ -63,6 +63,14 @@
         \bool_gset_true:N \g__luatexcn_entry_vertical_bool
         \bool_gset_true:N \g_luatexcn_no_banxin_bool
       },
+    % 竖排 PDF 编码开关（issue #226），交给载入字体的包
+    pdf-vertical .code:n =
+      { \PassOptionsToPackage { pdf-vertical = #1 } { fonts/luatex-cn-font-autodetect } },
+    pdf-vertical .default:n = { true },
+    竖排编码 .meta:n = { pdf-vertical = {#1} },
+    竖排编码 .default:n = { true },
+    豎排編碼 .meta:n = { pdf-vertical = {#1} },
+    豎排編碼 .default:n = { true },
     % 其余键收集后原样透传给横排管道（竖排分支下若给了这些键，
     % 会在 PassOptionsToPackage 之前被丢弃并警告）
     unknown .code:n =

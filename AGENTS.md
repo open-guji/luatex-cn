@@ -63,7 +63,7 @@ tex/
 └── debug/          # 调试工具
 
 test/
-├── unit_test/        # 单元测试（49 个文件，texlua 运行）
+├── unit_test/        # 单元测试（50 个文件，texlua 运行）
 │   ├── util/         # 工具函数测试
 │   ├── core/         # 核心渲染引擎测试
 │   ├── shared/       # clreq 共享内核测试
@@ -150,6 +150,25 @@ python3 test/color_test.py
 # 用 pdftotext 读 PDF 文字层，断言复制出来的是「」【】（），而不是 ﹁﹂︻︼︵︶
 # 等竖排形式码位（fonts/luatex-cn-font-tounicode.lua 改写 ToUnicode）。
 python3 test/copy_text_test.py
+```
+
+### PDF 字宽测试（PDF Width Test）
+```bash
+# 不依赖基线图像的自校验（issue #226）：读 PDF 里 CIDFont 的 /W，断言没有宽于
+# 1.5 em 的字形。版心缩放字体时曾只改字号、不缩放字宽，/W 被写成 2333；
+# 渲染看不出来，但文字提取按 /W 算字距，竖排编码下字形还会错位。
+python3 test/pdf_width_test.py
+```
+
+### 竖排编码测试（Vertical Encoding Test）
+```bash
+# 不依赖基线图像的自校验（issue #226）：中文字体默认以竖排编码 Identity-V 嵌入
+# （fonts/luatex-cn-font-vertical.lua），阅读器按列取字。按 PDF 规范算出每个字的
+# 画字位置，断言与 pdf-vertical=false（横排编码）时逐字一致——版心缩放字体也要补偿；
+# 并断言 pdf-vertical=false / 竖排编码=否 真能关掉。装了 pypdfium2 时再断言
+# PDFium（Chrome）取字得到整列正文。注意：poppler（回归测试的 pdftoppm）画竖排
+# 编码的字有亚像素取整差异，基线图像与横排编码时差 ≤1 像素，MuPDF/PDFium 则逐像素相同。
+python3 test/vertical_encoding_test.py
 ```
 
 ### 中文取值测试（Chinese Value Test）
@@ -341,7 +360,7 @@ Stage 3: Render Page  → 应用坐标、绘制 PDF
 
 - **测试顺序**: 先 `texlua test/run_all.lua` → 再 `python3 test/regression_test.py check`
 - **改动源码时必须同步更新 unit test**（如果会影响测试结果）
-- 49 个测试文件覆盖 util/core/shared/hori/guji/decorate/banxin/fonts/debug 层
+- 50 个测试文件覆盖 util/core/shared/hori/guji/decorate/banxin/fonts/debug 层
 - Mock 基础设施在 `test/test_utils.lua`，包含 node/tex/font/texio/luatexbase/token/utf8 的 mock
 - `_internal` 表用于白盒测试（layout-grid, flatten-nodes, render-page, render-position 等模块已导出）
 - **常见坑**: `new_attribute` mock 必须返回不同 ID（用递增计数器），否则属性碰撞导致测试失败

@@ -105,6 +105,33 @@
   require("fonts.luatex-cn-font-tounicode").register()
 }
 
+% 竖排 PDF 编码（Identity-V，issue #226）：中文字体以竖排编码嵌入，
+% 阅读器按列取字，复制一列不再「每字一行」。见 luatex-cn-font-vertical.lua
+% 字体在文档类里就载入了，所以开关只能是文档类选项（全局选项会传到本包）：
+%   \documentclass[pdf-vertical=false]{ltc-guji}   或 竖排编码=否
+% 用 luatex-cn 宏包时写 \usepackage[pdf-vertical=false]{luatex-cn}。
+\bool_new:N \g_luatexcn_pdf_vertical_bool
+\bool_gset_true:N \g_luatexcn_pdf_vertical_bool
+\keys_define:nn { luatexcn / pdf }
+  {
+    pdf-vertical .bool_gset:N = \g_luatexcn_pdf_vertical_bool ,
+    pdf-vertical .default:n = true ,
+    竖排编码 .bool_gset:N = \g_luatexcn_pdf_vertical_bool ,
+    竖排编码 .default:n = true ,
+    豎排編碼 .bool_gset:N = \g_luatexcn_pdf_vertical_bool ,
+    豎排編碼 .default:n = true ,
+  }
+\RequirePackage{shared/luatex-cn-zh-values}
+\luatexcn_zh_values_enable:nn { luatexcn / pdf }
+  { pdf-vertical , 竖排编码 , 豎排編碼 }
+\ProcessKeysOptions { luatexcn / pdf }
+\lua_now:e
+  {
+    local~v~=~require("fonts.luatex-cn-font-vertical");~
+    v.enabled~=~\bool_if:NTF \g_luatexcn_pdf_vertical_bool { true } { false };~
+    v.register()
+  }
+
 \tl_new:N \l__luatexcn_autodetect_font_name_tl
 
 

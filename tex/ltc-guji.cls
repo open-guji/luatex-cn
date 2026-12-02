@@ -49,6 +49,11 @@
 
 \keys_define:nn { luatexcn / guji / options }
   {
+    % 竖排 PDF 编码开关由载入字体的包处理（全局选项，见
+    % fonts/luatex-cn-font-autodetect.sty），这里只认下，不转给 article
+    pdf-vertical .code:n = { } ,
+    竖排编码 .code:n = { } ,
+    豎排編碼 .code:n = { } ,
     unknown .code:n =
       {
         \tl_set_eq:NN \l_tmpa_tl \l_keys_key_tl

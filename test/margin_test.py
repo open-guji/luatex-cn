@@ -27,6 +27,8 @@ import tempfile
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONTS_DIR = os.path.join(REPO_ROOT, "test", "fonts")
+NO_VERTICAL_ENCODING = \
+    "\\PassOptionsToPackage{pdf-vertical=false}{fonts/luatex-cn-font-autodetect}\n"
 
 PT_TO_MM = 25.4 / 72
 PAPER_W, PAPER_H = 170.0, 240.0  # vbook 默认 16 开
@@ -44,6 +46,9 @@ def expect(cond, msg):
 
 def compile_tex(source, workdir, name):
     tex = os.path.join(workdir, name + ".tex")
+    # 用横排编码编译：poppler（pdftotext -bbox）给竖排编码字形的框偏半字、
+    # 上移一字，量不准位置。竖排编码下位置不变由 vertical_encoding_test.py 保证。
+    source = NO_VERTICAL_ENCODING + source
     with open(tex, "w", encoding="utf-8") as f:
         f.write(source)
     env = dict(os.environ, OSFONTDIR=FONTS_DIR)

@@ -70,6 +70,7 @@ local tests = {
     "test/unit_test/fonts/luatex-cn-font-autodetect-test.lua",
     "test/unit_test/fonts/luatex-cn-font-vertical-test.lua",
     "test/unit_test/fonts/luatex-cn-font-fallback-test.lua",
+    "test/unit_test/fonts/luatex-cn-font-tounicode-test.lua",
 }
 
 print("=== Running All Project Tests ===")

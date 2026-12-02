@@ -99,6 +99,12 @@
   fontdetect~=~require("fonts.luatex-cn-font-autodetect")
 }
 
+% 竖排标点复制还原（issue #226）：开了 vert 的字体，竖排形式码位
+% （﹁ ︻ ︑ …）在 PDF 里映射回横排原字，复制出「」【】、。
+\lua_now:e {
+  require("fonts.luatex-cn-font-tounicode").register()
+}
+
 % 竖排 PDF 编码（Identity-V，issue #226）：中文字体以竖排编码嵌入，
 % 阅读器按列取字，复制一列不再「每字一行」。见 luatex-cn-font-vertical.lua
 % 字体在文档类里就载入了，所以开关只能是文档类选项（全局选项会传到本包）：

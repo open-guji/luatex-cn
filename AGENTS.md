@@ -63,7 +63,7 @@ tex/
 └── debug/          # 调试工具
 
 test/
-├── unit_test/        # 单元测试（48 个文件，texlua 运行）
+├── unit_test/        # 单元测试（50 个文件，texlua 运行）
 │   ├── util/         # 工具函数测试
 │   ├── core/         # 核心渲染引擎测试
 │   ├── shared/       # clreq 共享内核测试
@@ -142,6 +142,14 @@ python3 test/geometry_test.py
 # \反白 因文本框专有 key 退回整块实现时也要提醒（issue #210）；
 # \带圈 / \墨围 的边框色不受前面有没有封面或别的「正文」块影响（issue #238）。
 python3 test/color_test.py
+```
+
+### 复制文字测试（Copy Text Test）
+```bash
+# 不依赖基线图像的自校验（issue #226）：编译 cn-vbook / tw-vbook / punctuation，
+# 用 pdftotext 读 PDF 文字层，断言复制出来的是「」【】（），而不是 ﹁﹂︻︼︵︶
+# 等竖排形式码位（fonts/luatex-cn-font-tounicode.lua 改写 ToUnicode）。
+python3 test/copy_text_test.py
 ```
 
 ### PDF 字宽测试（PDF Width Test）
@@ -352,7 +360,7 @@ Stage 3: Render Page  → 应用坐标、绘制 PDF
 
 - **测试顺序**: 先 `texlua test/run_all.lua` → 再 `python3 test/regression_test.py check`
 - **改动源码时必须同步更新 unit test**（如果会影响测试结果）
-- 48 个测试文件覆盖 util/core/shared/hori/guji/decorate/banxin/fonts/debug 层
+- 50 个测试文件覆盖 util/core/shared/hori/guji/decorate/banxin/fonts/debug 层
 - Mock 基础设施在 `test/test_utils.lua`，包含 node/tex/font/texio/luatexbase/token/utf8 的 mock
 - `_internal` 表用于白盒测试（layout-grid, flatten-nodes, render-page, render-position 等模块已导出）
 - **常见坑**: `new_attribute` mock 必须返回不同 ID（用递增计数器），否则属性碰撞导致测试失败

@@ -152,6 +152,17 @@ python3 test/color_test.py
 python3 test/pdf_width_test.py
 ```
 
+### 竖排编码测试（Vertical Encoding Test）
+```bash
+# 不依赖基线图像的自校验（issue #226）：中文字体默认以竖排编码 Identity-V 嵌入
+# （fonts/luatex-cn-font-vertical.lua），阅读器按列取字。按 PDF 规范算出每个字的
+# 画字位置，断言与 pdf-vertical=false（横排编码）时逐字一致——版心缩放字体也要补偿；
+# 并断言 pdf-vertical=false / 竖排编码=否 真能关掉。装了 pypdfium2 时再断言
+# PDFium（Chrome）取字得到整列正文。注意：poppler（回归测试的 pdftoppm）画竖排
+# 编码的字有亚像素取整差异，基线图像与横排编码时差 ≤1 像素，MuPDF/PDFium 则逐像素相同。
+python3 test/vertical_encoding_test.py
+```
+
 ### 中文取值测试（Chinese Value Test）
 ```bash
 # 不依赖基线图像的自校验（issue #85）：每个 choice / 布尔 key 都登记了

@@ -194,7 +194,8 @@ def parse_pdf(path):
                                objs[int(tu.group(1))], re.DOTALL)
                 if sm:
                     tounicode = parse_tounicode(sm.group(1))
-            fonts[num] = (widths, tounicode, dw)
+            # 竖排编码（Identity-V，issue #226）：阅读器从竖排原点画字
+            fonts[num] = (widths, tounicode, dw, b"Identity-V" in body)
 
     # 资源名映射：在页面对象里找 /Fk N 0 R
     name_to_font = {}
@@ -272,13 +273,16 @@ def parse_pdf(path):
                 continue
             if cur_font is None:                 # TJ
                 continue
-            widths, tounicode, dw = cur_font
+            widths, tounicode, dw, vertical = cur_font
             a, b_, c, d, e, f = mat_mul(tm, ctm)
+            # 竖排编码下 Tm 点是竖排原点，横排原点 = Tm − (字宽/2, 0.88 em)
+            # （PDF 默认 DW2）；下面先按横排原点算，竖排字形再逐字平移
+            dy_txt = -0.88 * cur_size if vertical else 0.0
             # 设备坐标：p_dev = (x_txt·a + e, x_txt·b + f)。
             # 本引擎无旋转（b=c=0），em 取纵向有效字号 size·d——
             # 缩放字形（v_scale）的度量随之正确；未缩放时 d=1 不变。
             em_eff = cur_size * d
-            y_dev = x_txt * b_ + f
+            y_dev = x_txt * b_ + dy_txt * d + f
             key = (page_no, round(y_dev, 2))
             line = lines.get(key)
             if line is None:
@@ -293,7 +297,8 @@ def parse_pdf(path):
                     cid = int(hexstr[i:i + 4], 16)
                     adv = widths.get(cid, dw) / 1000.0 * cur_size
                     ch = tounicode.get(cid, "�")
-                    x_dev = x_txt * a + e
+                    x0 = x_txt - adv / 2 if vertical else x_txt
+                    x_dev = x0 * a + dy_txt * c + e
                     line.glyphs.append(Glyph(
                         ch, x_dev, x_dev + adv * a, em_eff,
                         case_stack[-1] if case_stack else None))

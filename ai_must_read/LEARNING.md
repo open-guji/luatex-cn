@@ -941,6 +941,35 @@ end
 
 ---
 
+### 7.4 数字化模式的「游标」与「落点」要同步：三处多列/压字
+
+**日期**: 2026-12-04（book-text → luatex-cn 生成器逐格核对时发现）
+
+数字化（`ltc-guji-digital`）的约定是「源码一行 = 一列」，但有三处游标和实际落点对不上：
+
+1. **第一行写满一列，多出空列**。自动换列以前要等到第一个 `PENALTY_DIGITAL_NEWLINE`
+   才关；第一行恰好 21 字时，第 21 字后先自动换列，行末 `^^M` 再换一次。
+   修法：`calculate_grid_positions` 开头预扫节点流，只要有 `PENALTY_DIGITAL_NEWLINE`
+   就从第一列起关掉 `auto_column_wrap`。
+2. **`\换半页` 后多一列**。`\换半页` 所在行的行末 `^^M` 被当成又一列。
+   修法：`PENALTY_HALF_PAGE` 在数字化模式下记 `after_half_page_break`，紧跟的
+   `^^M` 若落在列首（`cur_row == 0`）就跳过。
+3. **列首 `\缩进[N]\双列{...}` 后的正文压在夹注上**。夹注字形按命令缩进放在
+   第 N 格（`base_y_sp = forced_indent_value * gh`），游标却从 0 按夹注行数推进，
+   正文从「0 + 行数」接排。修法：`place_textflow_segment` 算出
+   `forced_offset_rows = forced_indent_value - cur_row`，首段推进游标时加上；
+   只排了右小列时另存 `textflow_pending_forced_offset`，**只在左小列接排时补**——
+   正文接排走 `flush_textflow_pending`，那条路径本来就按缩进起排，再加就多算一次
+   （`\右小列{}\左小列{類}` 后的正文会落到第 5 格而不是第 3 格）。
+
+**教训**：「字放哪」和「游标推进多少」是两套代码时，任何偏移都要两边同时算；
+像素回归只能证明「和上次一样」——第 1、3 处的 bug 一直在基线里
+（`shuanglie_after_newpage` 第 1 页基线就带着那个空列）。用 `ENABLE_EXPORT=1`
+导出 layout JSON 与源数据逐格比对，才发现得了。用例：
+`past_issue/tex/digital_indent_shuanglie.tex`。
+
+---
+
 ## 八、 页面环境与 Shipout Hook 交互
 
 ### 8.1 `\topskip` 在 document body 中赋值导致空白页

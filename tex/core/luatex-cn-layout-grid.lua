@@ -330,6 +330,7 @@ local function reset_column_transient_state(ctx)
     -- Callers that need indent reset should do ctx.cur_column_indent = 0 explicitly.
     ctx.textflow_pending_sub_col = nil
     ctx.textflow_pending_row_used = nil
+    ctx.textflow_pending_forced_offset = nil
     -- A new column starts at a tab stop already (issue #237)
     ctx.pending_tab_stop = nil
 end
@@ -520,6 +521,7 @@ local function flush_textflow_pending(ctx, grid_height)
         ctx.cur_y_sp = ctx.cur_row * grid_height
         ctx.textflow_pending_sub_col = nil
         ctx.textflow_pending_row_used = nil
+        ctx.textflow_pending_forced_offset = nil
     end
 end
 
@@ -724,6 +726,14 @@ local function handle_penalty_breaks(p_val, ctx, flush_buffer_fn, p_cols, interv
         if ctx.cur_col == 0 and ctx.cur_row == 0 and not ctx.page_has_content then
             return true
         end
+        -- Likewise skip the source line ending right after \换半页 (or any half-page
+        -- jump) that landed on the start of a half: it is not a column of its own.
+        if ctx.after_half_page_break then
+            ctx.after_half_page_break = nil
+            if ctx.cur_row == 0 then
+                return true
+            end
+        end
 
         flush_buffer_fn()
         if ctx.is_free_mode then
@@ -765,6 +775,11 @@ local function handle_penalty_breaks(p_val, ctx, flush_buffer_fn, p_cols, interv
         -- Left half: cols 0..interval-1, banxin: col interval, right half: cols interval+1..2*interval.
         if interval > 0 then
             flush_buffer_fn()
+            -- DigitalContent：\换半页 所在行的行末 ^^M 只是源码换行，不另起一列
+            -- （见 PENALTY_DIGITAL_NEWLINE 分支）。
+            if ctx.auto_column_wrap == false then
+                ctx.after_half_page_break = true
+            end
             -- When at the start of a half-page with no content in this half yet,
             -- just record the penalty node in place (don't jump).
             -- This handles \插图页 at page/half-page start: no-silk applies to current half.
@@ -1282,6 +1297,7 @@ local function handle_penalty_node(t, ctx, grid_height, indent, interval, p_cols
                     -- Truly-empty column right after a wrap: stale pending
                     ctx.textflow_pending_sub_col = nil
                     ctx.textflow_pending_row_used = nil
+                    ctx.textflow_pending_forced_offset = nil
                 else
                     flush_textflow_pending(ctx, grid_height)
                 end
@@ -2547,6 +2563,21 @@ local function calculate_grid_positions(head, grid_height, line_limit, n_column,
 
     local layout_map = {}
     ctx.layout_map = layout_map
+
+    -- DigitalContent：源码每个 ^^M 才换列，自动换列须从第一列就关掉。
+    -- 以前要等到第一个 PENALTY_DIGITAL_NEWLINE 才关，正文第一行若恰好写满一列
+    -- （字数 = n-char-per-col），先被自动换列、再被行末 ^^M 换一次，多出一个空列。
+    do
+        local t = d_head
+        while t do
+            if D.getid(t) == constants.PENALTY
+                and D.getfield(t, "penalty") == constants.PENALTY_DIGITAL_NEWLINE then
+                ctx.auto_column_wrap = false
+                break
+            end
+            t = D.getnext(t)
+        end
+    end
 
     -- Buffer for distribution mode
     local col_buffer = {}

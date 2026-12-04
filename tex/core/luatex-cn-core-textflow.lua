@@ -494,9 +494,11 @@ local function place_textflow_segment(ctx, nodes, layout_map, params, callbacks,
         -- This happens when \双列{\右小列{...}\左小列{}} has an empty left column.
         if ctx.textflow_pending_sub_col == 1 and params.textflow_mode == 2 then
             ctx.cur_row = ctx.cur_row + (ctx.textflow_pending_row_used or 0)
+                + (ctx.textflow_pending_forced_offset or 0)
             ctx.cur_y_sp = ctx.cur_row * (params.grid_height or 655360)
             ctx.textflow_pending_sub_col = nil
             ctx.textflow_pending_row_used = nil
+            ctx.textflow_pending_forced_offset = nil
         end
         return
     end
@@ -699,6 +701,15 @@ local function place_textflow_segment(ctx, nodes, layout_map, params, callbacks,
         ctx.just_wrapped_column = false
     end
 
+    -- 首段按命令缩进起排（base_y_sp = forced_indent_value * gh，见下）而游标还在其上方时
+    -- （数字化 \缩进[N] 后紧跟 \双列，或 \右小列{\缩进[N]…}），这段实占到
+    -- forced_indent_value + 行数。推进游标、记右小列待续行数时要把这段落差算上，
+    -- 否则夹注之后的正文从「游标 + 夹注行数」接排，压在夹注上。
+    local forced_offset_rows = 0
+    if is_forced and forced_indent_value > ctx.cur_row then
+        forced_offset_rows = forced_indent_value - ctx.cur_row
+    end
+
     -- Place chunks into layout_map
     for i, chunk in ipairs(chunks) do
         if i > 1 then
@@ -847,12 +858,17 @@ local function place_textflow_segment(ctx, nodes, layout_map, params, callbacks,
         end
 
         -- Advance cur_row appropriately
+        local used = chunk.rows_used
+        if i == 1 and used > 0 then
+            used = used + forced_offset_rows
+        end
         if i == 1 and start_sub_col == 2 then
             -- Continuing on left: advance by max of pending (right) and current (left) rows
-            local pending_rows = ctx.textflow_pending_row_used or 0
-            ctx.cur_row = ctx.cur_row + math.max(pending_rows, chunk.rows_used)
+            local pending_rows = (ctx.textflow_pending_row_used or 0)
+                + (ctx.textflow_pending_forced_offset or 0)
+            ctx.cur_row = ctx.cur_row + math.max(pending_rows, used)
         else
-            ctx.cur_row = ctx.cur_row + chunk.rows_used
+            ctx.cur_row = ctx.cur_row + used
         end
         ctx.cur_y_sp = ctx.cur_row * gh
     end
@@ -862,10 +878,14 @@ local function place_textflow_segment(ctx, nodes, layout_map, params, callbacks,
         -- Ended on right sub-column, next textflow can continue on left
         ctx.textflow_pending_sub_col = 1
         ctx.textflow_pending_row_used = final_row_used
+        -- 右小列因命令缩进下移的行数，只在左小列接排时补上（见上 forced_offset_rows）；
+        -- 正文接排走 flush_textflow_pending，那条路自己会算缩进。
+        ctx.textflow_pending_forced_offset = (#chunks == 1) and forced_offset_rows or 0
     else
         -- Clear pending state (used both sub-columns or auto-balanced)
         ctx.textflow_pending_sub_col = nil
         ctx.textflow_pending_row_used = nil
+        ctx.textflow_pending_forced_offset = nil
     end
 end
 
@@ -952,6 +972,7 @@ function textflow.place_nodes(ctx, start_node, layout_map, params, callbacks)
                 -- Case (b): left or both → next big column
                 ctx.textflow_pending_sub_col = nil
                 ctx.textflow_pending_row_used = nil
+                ctx.textflow_pending_forced_offset = nil
                 callbacks.wrap()
                 local chunk_indent = callbacks.get_indent(params.block_id, orig_base_indent, orig_first_indent)
                 if ctx.cur_row < chunk_indent then

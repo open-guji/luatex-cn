@@ -333,3 +333,10 @@ jobs:
           luaotfload-tool --update
           python3 test/ctex_compat_test.py --json ctex-compat.json | tee ctex-compat.md
           cat ctex-compat.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run ctex compatibility report (preload mode)
+        # 「加一行」：文档不改，只在 \documentclass 前插 \RequirePackage{luatex-cn}。
+        # 论文模板未安装时记为不适用（本地装上 thuthesis 等即可一起跑）
+        run: |
+          python3 test/ctex_compat_test.py --preload | tee ctex-compat-preload.md
+          cat ctex-compat-preload.md >> "$GITHUB_STEP_SUMMARY"

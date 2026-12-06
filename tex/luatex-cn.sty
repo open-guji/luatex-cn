@@ -34,6 +34,63 @@
 \ProvidesExplPackage {luatex-cn} {2026/12/02} {0.4.6}
   {Chinese typesetting for LuaTeX (unified entry)}
 
+% ctex 的包选项名（ctex 兼容层与 ctexart 等替身文档类共用）
+\clist_if_exist:NF \c_luatexcn_ctex_option_names_clist
+  {
+    \clist_const:Nn \c_luatexcn_ctex_option_names_clist
+      {
+        % 取值的选项
+        fontset , zihao , linespread , autoindent , scheme , heading ,
+        punct , space , zhmap , engine , experiment/font-size-system ,
+        % 不取值的选项（含 ctex 已废弃但仍接受的写法）
+        UTF8 , GBK , sub3section , sub4section , c5size , cs4size ,
+        nofonts , adobefonts , winfonts , nozhmap , nopunct , nospace ,
+        cap , nocap , fntef , fancyhdr , hyperref , indent , noindent ,
+        % 文档类的字号选项：ctex 见到它们就不改 \normalsize（等价 zihao=false）
+        8pt , 9pt , 10pt , 11pt , 12pt , 14pt , 17pt , 20pt , 25pt , 30pt ,
+        36pt , 48pt , 60pt
+      }
+  }
+
+% ============================================================================
+% 在 \documentclass 之前载入：ctex 文档「加一行」模式
+% ----------------------------------------------------------------------------
+% \RequirePackage[...]{luatex-cn} 写在 \documentclass 前面时，本包不在此刻
+% 载入，而是把 ctex 的文件换成替身：ctexart / ctexrep / ctexbook / ctexbeamer
+% 文档类换成「标准类 + luatex-cn[heading]」，ctex.sty 换成 luatex-cn。
+% 于是现有 ctex 文档（含在类文件里载入 ctex 的论文模板）加这一行即可。
+% 这里给的选项会并入替身载入 luatex-cn 时的选项。文档里始终没有载入 ctex
+% 时，到 \begin{document} 前再按这些选项载入本包。
+% ============================================================================
+\cs_if_eq:NNF \documentclass \@twoclasseserror
+  {
+    \tl_gclear_new:N \g_luatexcn_preclass_options_tl
+    \cs_if_exist:cT { opt@luatex-cn.sty }
+      { \tl_gset_eq:Nc \g_luatexcn_preclass_options_tl { opt@luatex-cn.sty } }
+    \declare@file@substitution { ctex.sty } { luatex-cn-ctex-shim.sty }
+    \declare@file@substitution { ctexart.cls } { luatex-cn-ctexart.cls }
+    \declare@file@substitution { ctexrep.cls } { luatex-cn-ctexrep.cls }
+    \declare@file@substitution { ctexbook.cls } { luatex-cn-ctexbook.cls }
+    \declare@file@substitution { ctexbeamer.cls } { luatex-cn-ctexbeamer.cls }
+    \hook_gput_code:nnn { begindocument/before } { luatex-cn-preclass }
+      {
+        \@ifpackageloaded { luatex-cn } { }
+          {
+            \exp_args:NV \PassOptionsToPackage
+              \g_luatexcn_preclass_options_tl { luatex-cn }
+            \RequirePackage { luatex-cn }
+          }
+      }
+    % 让之后的 \RequirePackage{luatex-cn}（替身或文档自己写的）真正载入
+    \AtEndOfPackage
+      {
+        \cs_undefine:c { ver@luatex-cn.sty }
+        \cs_undefine:c { opt@luatex-cn.sty }
+      }
+    \ExplSyntaxOff
+    \endinput
+  }
+
 % ============================================================================
 % Package Options
 % ============================================================================
@@ -107,19 +164,7 @@
           { \l_keys_key_str = { \exp_not:n { #1 } } , }
       }
   }
-\clist_map_inline:nn
-  {
-    % 取值的选项
-    fontset , zihao , linespread , autoindent , scheme , heading ,
-    punct , space , zhmap , engine , experiment/font-size-system ,
-    % 不取值的选项（含 ctex 已废弃但仍接受的写法）
-    UTF8 , GBK , sub3section , sub4section , c5size , cs4size ,
-    nofonts , adobefonts , winfonts , nozhmap , nopunct , nospace ,
-    cap , nocap , fntef , fancyhdr , hyperref , indent , noindent ,
-    % 文档类的字号选项：ctex 见到它们就不改 \normalsize（等价 zihao=false）
-    8pt , 9pt , 10pt , 11pt , 12pt , 14pt , 17pt , 20pt , 25pt , 30pt ,
-    36pt , 48pt , 60pt
-  }
+\clist_map_inline:Nn \c_luatexcn_ctex_option_names_clist
   {
     \keys_define:nn { luatexcn }
       { #1 .code:n = { \__luatexcn_entry_ctex_collect:n { ##1 } } }

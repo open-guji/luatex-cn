@@ -14,6 +14,9 @@ ctex 自己的测试集（test/ctex_compat_test.py）只能看「能不能编译
 3. \\ziju（C3）：汉字间距 = 倍数 × 字号，随字号变化，出组恢复。
 4. \\ltjsetparameter{kanjiskip / xkanjiskip}、\\ctexset{experiment/CJKecglue}
    （C6 起步）：汉字间、中西文间距按设定值，守组；\\ltjgetparameter 读回。
+5. 「加一行」（C4）：文档不动，只在 \\documentclass 前加
+   \\RequirePackage{luatex-cn}。ctexart / ctexbook / \\usepackage{ctex} 换成
+   luatex-cn，类选项与预载选项都生效，ctexbook 的章标题是「第一章」。
 
 需要 Fandol 字体（TeX Live 的 fandol 包）。
 
@@ -315,6 +318,75 @@ def check_ltj(workdir):
     return fails
 
 
+PRELOAD_BODY = r"""
+\begin{document}
+\makeatletter
+\typeout{VAL normal=\f@size}
+\typeout{VAL spread=\baselinestretch}
+\typeout{VAL hori=\ifdefined\horiSetup yes\else no\fi}
+\typeout{VAL ctexset=\ifdefined\ctexset yes\else no\fi}
+\typeout{VAL ctexsty=\@ifpackageloaded{ctex}{yes}{no}}
+\typeout{VAL ctexheading=\@ifpackageloaded{ctexheading}{yes}{no}}
+HEADING
+中文正文。
+\end{document}
+"""
+
+# (说明, \\documentclass 之前, \\documentclass 行及导言, 标题命令, 期望日志值, 期望文字)
+PRELOAD_CASES = [
+    ("ctexart", r"\RequirePackage{luatex-cn}", r"\documentclass{ctexart}",
+     r"\section{引言}",
+     {"normal": "10.53937", "spread": "1.3", "hori": "yes", "ctexset": "yes",
+      "ctexheading": "yes"}, "引言"),
+    ("ctexbook：章标题「第一章」", r"\RequirePackage{luatex-cn}",
+     r"\documentclass{ctexbook}", r"\chapter{绪论}",
+     {"normal": "10.53937", "hori": "yes"}, "第一章"),
+    ("ctexart 类选项 zihao=-4", r"\RequirePackage{luatex-cn}",
+     r"\documentclass[zihao=-4]{ctexart}", "",
+     {"normal": "12.045", "spread": "1.3"}, "中文正文"),
+    ("预载选项 scheme=plain", r"\RequirePackage[scheme=plain]{luatex-cn}",
+     r"\documentclass{ctexart}", "",
+     {"normal": "10", "hori": "yes"}, "中文正文"),
+    ("article + \\usepackage{ctex}", r"\RequirePackage{luatex-cn}",
+     "\\documentclass{article}\n\\usepackage[zihao=-4]{ctex}", "",
+     {"normal": "12.045", "hori": "yes", "ctexset": "yes",
+      "ctexsty": "yes"}, "中文正文"),
+    ("只加一行、没用 ctex：开头时自动载入", r"\RequirePackage{luatex-cn}",
+     r"\documentclass{article}", "",
+     {"hori": "yes"}, "中文正文"),
+]
+
+
+def check_preload(workdir):
+    fails = 0
+    print("加一行：\\RequirePackage{luatex-cn} 放在 \\documentclass 之前")
+    for i, (desc, pre, cls, heading, want, text) in enumerate(PRELOAD_CASES):
+        src = pre + "\n" + cls + "\n" + PRELOAD_BODY.replace("HEADING", heading)
+        r = run_lualatex(src, workdir, f"preload{i}")
+        log = r.stdout.decode("utf-8", "replace")
+        vals = log_values(log)
+        err = re.search(r"^! .*$", log, re.M)
+        bad = {k: vals.get(k) for k, v in want.items() if vals.get(k) != v}
+        pdf = os.path.join(workdir, f"preload{i}.pdf")
+        got = ""
+        if os.path.exists(pdf):
+            got = subprocess.run(["pdftotext", pdf, "-"], capture_output=True
+                                 ).stdout.decode("utf-8", "replace")
+        has_text = text in got.replace(" ", "")
+        ok = not bad and not err and has_text
+        if err:
+            shown = err.group(0)
+        elif bad:
+            shown = "；".join(f"{k} 得 {g}，应为 {want[k]}" for k, g in bad.items())
+        elif not has_text:
+            shown = f"PDF 里没有「{text}」"
+        else:
+            shown = ", ".join(f"{k}={v}" for k, v in want.items()) + f"，有「{text}」"
+        print(f"  [{'OK' if ok else 'FAIL'}]  {desc}：{shown}")
+        fails += not ok
+    return fails
+
+
 def main():
     fails = 0
     with tempfile.TemporaryDirectory() as d:
@@ -322,6 +394,7 @@ def main():
         fails += check_size(d)
         fails += check_ziju(d)
         fails += check_ltj(d)
+        fails += check_preload(d)
     print()
     if fails:
         print(f"ctex 选项：{fails} 项失败")

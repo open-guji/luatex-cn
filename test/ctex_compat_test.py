@@ -175,7 +175,16 @@ def compare_log(log, tlg_text):
     return same, len(want)
 
 
-def run_one(name, lvt_path, test_dir, workroot, keep):
+PRELOAD_RE = re.compile(r"^(\s*)\\documentclass", re.MULTILINE)
+
+
+def rewrite_preload(src):
+    """「加一行」模式：不改文档，只在 \\documentclass 前加 \\RequirePackage{luatex-cn}。"""
+    src, n = PRELOAD_RE.subn(r"\\RequirePackage{luatex-cn}\n\1\\documentclass", src, count=1)
+    return src, n
+
+
+def run_one(name, lvt_path, test_dir, workroot, keep, preload=False):
     tlg = None
     for cand in (name + ".luatex.tlg", name + ".tlg"):
         p = os.path.join(os.path.dirname(lvt_path), cand)
@@ -189,13 +198,19 @@ def run_one(name, lvt_path, test_dir, workroot, keep):
     if name in SKIP_REASONS:
         res.update(status="SKIP", detail=SKIP_REASONS[name])
         return res
-    if os.path.basename(os.path.dirname(lvt_path)) == "testfiles-contrib":
+    contrib = os.path.basename(os.path.dirname(lvt_path)) == "testfiles-contrib"
+    if contrib and not preload:
         res.update(status="SKIP", detail=CONTRIB_REASON)
+        return res
+    if contrib and not subprocess.run(["kpsewhich", name + ".cls"],
+                                      capture_output=True).stdout.strip():
+        # 论文模板（及其一长串依赖）不在 CI 的精简 TeX Live 里
+        res.update(status="SKIP", detail=f"未安装模板 {name}.cls")
         return res
 
     # 个别用例是 GBK 编码：按字节原样保留，只改写 ASCII 的导入行
     with open(lvt_path, encoding="utf-8", errors="surrogateescape") as f:
-        src, n = rewrite(f.read())
+        src, n = (rewrite_preload if preload else rewrite)(f.read())
     if n == 0:
         res.update(status="SKIP", detail="没有 ctex 导入行可改写")
         return res
@@ -266,6 +281,9 @@ def main():
     ap.add_argument("--min-pass", type=int, default=None,
                     help="通过数低于此值时返回 1（防倒退）")
     ap.add_argument("-j", "--jobs", type=int, default=os.cpu_count() or 2)
+    ap.add_argument("--preload", action="store_true",
+                    help="「加一行」模式：文档不改，只在 \\documentclass 前加 "
+                         "\\RequirePackage{luatex-cn}（ctex 文件由替身接管，含论文模板）")
     args = ap.parse_args()
 
     if shutil.which("lualatex") is None:
@@ -289,11 +307,13 @@ def main():
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as ex:
         results = list(ex.map(
-            lambda c: run_one(c[0], c[1], test_dir, workroot, args.keep), cases))
+            lambda c: run_one(c[0], c[1], test_dir, workroot, args.keep,
+                              args.preload), cases))
     if not args.keep:
         shutil.rmtree(workroot, ignore_errors=True)
 
-    print(f"ctex 兼容性测试（ctex-kit {CTEX_KIT_COMMIT[:10]}，lualatex）\n")
+    mode = "加一行模式" if args.preload else "改写导入行"
+    print(f"ctex 兼容性测试（ctex-kit {CTEX_KIT_COMMIT[:10]}，lualatex，{mode}）\n")
     print("| 用例 | 编译 | 日志块相同 | 缺字 | 说明 |")
     print("|---|---|---|---|---|")
     for r in results:

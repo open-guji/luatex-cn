@@ -63,10 +63,89 @@
       \scan_stop:
   }
 
+% ---- 字符区间（luatexja 的 \ltjdefcharrange / jacharrange） ------------------
+% 区间号 → {lo}{hi}...；jacharrange = {+n, -m} 把区间 n 的字符当中文（换中文
+% 字体、参与汉字间距），区间 m 的当西文。区间 1–9 预先按 ctex 的划分定义，
+% 但不预先套用 ctex 的 jacharrange：luatex-cn 自己的中文字符判定更细
+% （按 clreq 标点表），只有文档或模板显式设置时才改。
+\prop_new:N \g__luatexcn_ltj_range_prop
+\tl_new:N \l__luatexcn_ltj_range_tl
+\cs_new_protected:Npn \luatexcn_ltj_def_char_range:nn #1#2
+  {
+    \tl_clear:N \l__luatexcn_ltj_range_tl
+    \clist_map_inline:nn {#2}
+      { \__luatexcn_ltj_range_item:w ##1 - - \q_stop }
+    \prop_gput:NeV \g__luatexcn_ltj_range_prop { \int_eval:n {#1} }
+      \l__luatexcn_ltj_range_tl
+  }
+\cs_generate_variant:Nn \prop_gput:Nnn { NeV }
+\cs_new_protected:Npn \__luatexcn_ltj_range_item:w #1 - #2 - #3 \q_stop
+  {
+    \tl_put_right:Ne \l__luatexcn_ltj_range_tl
+      {
+        { \int_eval:n {#1} }
+        { \int_eval:n { \tl_if_blank:nTF {#2} {#1} {#2} } }
+      }
+  }
+% #1 = 区间号（可带 + / -）
+\cs_new_protected:Npn \__luatexcn_ltj_jacharrange:n #1
+  {
+    \int_set:Nn \l_tmpa_int {#1}
+    \prop_get:NeNT \g__luatexcn_ltj_range_prop { \int_abs:n { \l_tmpa_int } }
+      \l__luatexcn_ltj_range_tl
+      {
+        \exp_last_unbraced:NV \__luatexcn_ltj_jacharrange_aux:nn
+          \l__luatexcn_ltj_range_tl { } { }
+      }
+  }
+\cs_generate_variant:Nn \prop_get:NnNT { Ne }
+\cs_new_protected:Npn \__luatexcn_ltj_jacharrange_aux:nn #1#2
+  {
+    \tl_if_blank:nF {#1}
+      {
+        \lua_now:e
+          {
+            luatexcn_cjkfont.set_class(#1, #2,
+              \int_compare:nNnTF \l_tmpa_int > 0 { true } { false })
+          }
+        \__luatexcn_ltj_jacharrange_aux:nn
+      }
+  }
+\NewDocumentCommand \ltjdefcharrange { m m }
+  { \luatexcn_ltj_def_char_range:nn {#1} {#2} }
+\luatexcn_ltj_def_char_range:nn { 1 } { "80-"36F, "1E00-"1EFF }
+\luatexcn_ltj_def_char_range:nn { 2 } { "370-"4FF, "1F00-"1FFF }
+\luatexcn_ltj_def_char_range:nn { 3 }
+  { "2000-"243F, "2460-"24FF, "2500-"27BF, "2900-"29FF, "2B00-"2BFF }
+\luatexcn_ltj_def_char_range:nn { 4 }
+  {
+    "500-"10FF, "1200-"1DFF, "2440-"245F, "27C0-"28FF, "2A00-"2AFF,
+    "2C00-"2E7F, "4DC0-"4DFF, "A4D0-"A95F, "A980-"ABFF, "E000-"F8FF,
+    "FB00-"FE0F, "FE20-"FE2F, "FE70-"FEFF, "10000-"1AFFF, "1B170-"1F0FF,
+    "1F300-"1FFFF, "2000-"206F
+  }
+\luatexcn_ltj_def_char_range:nn { 5 } { "D800-"DFFF, "E0000-"E00FF, "E01F0-"10FFFF }
+\luatexcn_ltj_def_char_range:nn { 6 }
+  {
+    "2E80-"2EFF, "3000-"30FF, "3190-"319F, "31F0-"4DBF,
+    "4E00-"9FFF, "F900-"FAFF, "FE10-"FE1F, "FE30-"FE6F, "FF00-"FFEF,
+    "1B000-"1B16F, "1F100-"1F2FF, "20000-"3FFFF, "E0100-"E01EF
+  }
+\luatexcn_ltj_def_char_range:nn { 7 }
+  {
+    "1100-"11FF, "2F00-"2FFF, "3100-"318F, "31A0-"31EF, "A000-"A4CF,
+    "A960-"A97F, "AC00-"D7FF
+  }
+\luatexcn_ltj_def_char_range:nn { 8 } { "A7, "A8, "B0, "B1, "B4, "B6, "D7, "F7 }
+\luatexcn_ltj_def_char_range:nn { 9 }
+  { "00B7, "2018, "2019, "201C, "201D, "2013, "2014, "2025, "2026, "2027, "2E3A }
+
 \keys_define:nn { luatexcn / ltj }
   {
     kanjiskip  .code:n = { \__luatexcn_ltj_set_skip:nn { kanjiskip } {#1} } ,
     xkanjiskip .code:n = { \__luatexcn_ltj_set_skip:nn { xkanjiskip } {#1} } ,
+    jacharrange .code:n =
+      { \clist_map_inline:nn {#1} { \__luatexcn_ltj_jacharrange:n {##1} } } ,
     unknown .code:n =
       { \__luatexcn_ctex_warn_once:nV { ltj-key-not-implemented } \l_keys_key_str } ,
   }
@@ -98,6 +177,61 @@
           }
           { 0 }
       }
+  }
+
+% ---- xeCJK 的 \xeCJKsetup ---------------------------------------------------
+% 只为 XeLaTeX 写的模板（如 elegantbook）常直接调用它。能对应的键接到
+% luatex-cn 上，其余接受并警告一次。
+\msg_new:nnnn { luatex-cn-ctex } { xecjk-key-not-implemented }
+  { \iow_char:N \\xeCJKsetup~key~`#1'~is~accepted~but~not~implemented~yet;~
+    it~has~no~effect. }
+  { See~docs/CTEX-COMPAT.md~in~luatex-cn~for~the~roadmap. }
+\keys_define:nn { luatexcn / xecjk }
+  {
+    CJKspace .choice: ,
+    CJKspace / true  .code:n = { \horiSetup { cjk-space = keep } } ,
+    CJKspace / false .code:n = { \horiSetup { cjk-space = remove } } ,
+    CJKspace .default:n = { true } ,
+    CJKglue   .code:n = { \__luatexcn_ltj_set_skip:nn { kanjiskip } {#1} } ,
+    CJKecglue .code:n = { \__luatexcn_ltj_set_skip:nn { xkanjiskip } {#1} } ,
+    % 中文字体没有粗体 / 斜体时伪粗 / 伪斜（xeCJK 默认 3 / 0.167）
+    AutoFakeBold .code:n =
+      {
+        \luatexcn_cjk_add_default_features:e
+          {
+            AutoFakeBold =
+              \str_case:nnF {#1} { { true } { 3 } { false } { 0 } } {#1}
+          }
+      } ,
+    AutoFakeBold .default:n = { true } ,
+    AutoFakeSlant .code:n =
+      {
+        \luatexcn_cjk_add_default_features:e
+          {
+            AutoFakeSlant =
+              \str_case:nnF {#1} { { true } { 0.167 } { false } { 0 } } {#1}
+          }
+      } ,
+    AutoFakeSlant .default:n = { true } ,
+    unknown .code:n =
+      { \__luatexcn_ctex_warn_once:nV { xecjk-key-not-implemented } \l_keys_key_str } ,
+  }
+\cs_if_exist:NF \xeCJKsetup
+  {
+    \NewDocumentCommand \xeCJKsetup { m }
+      { \keys_set:nn { luatexcn / xecjk } {#1} }
+  }
+
+% xeCJK 的 \CJKglue / \CJKecglue 宏：只为 XeLaTeX 写的模板会 \renewcommand
+% 它们（如 thuthesis 的声明页）。先提供同名宏让这类写法能编译；改它们暂不
+% 影响字距，请用 \ltjsetparameter{kanjiskip/xkanjiskip} 或 \xeCJKsetup。
+% 到 \begin{document} 才补：导言里载入的宏包（如 CJKfntef 系）可能自己定义它们
+\hook_gput_code:nnn { begindocument/before } { luatex-cn-ctex }
+  {
+    \cs_if_exist:NF \CJKglue
+      { \cs_new_protected:Npn \CJKglue { \hskip 0pt plus 0.08 \baselineskip } }
+    \cs_if_exist:NF \CJKecglue
+      { \cs_new_protected:Npn \CJKecglue { \hskip 0.25em plus 0.15em minus 0.05em } }
   }
 
 % ctex：\ctexset{experiment/CJKecglue = <glue>}（旧写法 CJKecglue）

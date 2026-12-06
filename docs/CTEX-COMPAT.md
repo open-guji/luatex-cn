@@ -17,6 +17,36 @@ clreq 横排管道排中文。luatex-cn 不依赖 ctex.sty（也就不载入 lua
 
 文档类选项里的 ctex 选项（如 `fontset=fandol`）照写即可，luatex-cn 会读到。
 
+### 加一行（C4）：文档一字不改
+
+```latex
+\RequirePackage{luatex-cn}        % 只加这一行，放在 \documentclass 之前
+\documentclass[zihao=-4]{ctexart}  % 下面照旧
+\usepackage{...}
+```
+
+`\documentclass` 之前载入时，luatex-cn 只登记文件替换（LaTeX 的
+`\declare@file@substitution`），真正的载入推迟到有人要 ctex 时：
+
+| 文档里写的 | 实际读入 |
+|---|---|
+| `\usepackage[...]{ctex}` | `luatex-cn-ctex-shim.sty`：以 ctex 的名义登记，选项转交 luatex-cn |
+| `\documentclass[...]{ctexart}` | `luatex-cn-ctexart.cls`：选项里 ctex 认识的交给 luatex-cn（加 `heading`），其余交给 article；`zihao=5/-4` 换成 10pt / 12pt（同 ctexart） |
+| `ctexrep` / `ctexbook` / `ctexbeamer` | 同上，底层是 report / book / beamer |
+| 都没有 | `\begin{document}` 前自动载入 luatex-cn |
+
+- 预载时的选项（`\RequirePackage[scheme=plain]{luatex-cn}`）与文档自己给 ctex
+  的选项合并，文档的在后。
+- `\@ifpackageloaded{ctex}`、`\@ifclassloaded{ctexart}` 为真，模板照常走 ctex 分支。
+- 只为 XeLaTeX / luatexja 写的模板常直接调 xeCJK、luatexja 的命令：已提供
+  `\xeCJKsetup`（CJKspace、CJKglue、CJKecglue、AutoFakeBold、AutoFakeSlant，
+  其余键警告一次）、`\CJKglue` / `\CJKecglue`（同名宏，改它们暂不影响字距）、
+  `\CJK@family`（当前中文字体的 NFSS 族名，同 ctex 的 LuaTeX 后端）、
+  `\ltjdefcharrange` 与 `\ltjsetparameter{jacharrange}`、`\defaultCJKfontfeatures`。
+- 测试：`python3 test/ctex_compat_test.py --preload` 用这种方式跑 ctex 测试集
+  （只在第一个 `\documentclass` 前插一行，论文模板也跑）；
+  `test/ctex_option_test.py` 断言各种写法下选项生效、ctexbook 的章标题是「第一章」。
+
 ## 实现
 
 | 文件 | 作用 |
@@ -127,6 +157,10 @@ CI 里只报告、不失败；达到里程碑后用 `--min-pass N` 防倒退。
 
 ## 进度
 
+C4「加一行」后：改导入行模式下适用的 182 个全部能编译；加一行模式
+（`--preload`，文档不改）下适用的 185 个全部能编译，包括 thuthesis、pkuthss、
+elegantbook 三个论文 / 书籍模板（改导入行模式下它们不适用：类文件内部载入 ctex）。
+
 分区备用字体之后：**适用的 182 个全部能编译**。fontset-macnew01（测 ctex 内部的
 macOS 判断与 XeTeX 字形度量）、koma-script（测 ctex 内部命令 `\ctex_parse_name:NN`）
 改记为不适用，不适用共 15 个。
@@ -170,5 +204,5 @@ C0 + C1 完成时（ctex-kit `a296047e27`）：能编译 150 / 184，另有 13 �
 | `\ctexset{fontset=}`（文档中途换字体集） | C2 余项 |
 | `\ccwd` 按字体实测（现取 1em）、`\ctexset{linestretch=}` | C3 余项 |
 | `punct`、`CJKecglue` | C5 |
-| thuthesis、pkuthss、elegantbook 等内部载入 ctex 的模板 | C5 |
+| `\CJKglue` 改写后影响字距、xeCJKfntef | C5 |
 | luatexja 用户命令 | C6 |

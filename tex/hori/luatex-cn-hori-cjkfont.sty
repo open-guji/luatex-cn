@@ -51,6 +51,7 @@
 \clist_new:N \g__luatexcn_cjk_default_features_clist
 \tl_new:N \l__luatexcn_cjk_family_tl            % 当前中文字体族名
 \tl_new:N \l__luatexcn_cjk_nfss_tl
+\tl_new:c { CJK@family }                       % ctex / luatexja 同名：当前中文 NFSS 族名
 \tl_new:N \l__luatexcn_cjk_key_tl
 \tl_new:N \l__luatexcn_cjk_id_tl
 \bool_new:N \l__luatexcn_cjk_in_update_bool
@@ -349,6 +350,9 @@
   {
     \exp_args:Ne \__luatexcn_cjk_nfss:nN { \l__luatexcn_cjk_family_tl }
       \l__luatexcn_cjk_nfss_tl
+    % 同 ctex 的 LuaTeX 后端：\CJK@family 是当前中文字体的 NFSS 族名
+    % （thuthesis 写 \fontspec{\CJK@family} 让西文也用中文字体）
+    \tl_set_eq:cN { CJK@family } \l__luatexcn_cjk_nfss_tl
     \tl_if_empty:NTF \l__luatexcn_cjk_nfss_tl
       { \unsetattribute \luatexcn@cjkfont@attr }
       {
@@ -451,7 +455,16 @@
   }
 
 \NewDocumentCommand \defaultCJKfontfeatures { m }
-  { \clist_gput_right:Nn \g__luatexcn_cjk_default_features_clist {#1} }
+  { \luatexcn_cjk_add_default_features:n {#1} }
+% 加默认特性；已建好的字体族按新特性重建（下次 \selectfont 时）
+\cs_new_protected:Npn \luatexcn_cjk_add_default_features:n #1
+  {
+    \clist_gput_right:Nn \g__luatexcn_cjk_default_features_clist {#1}
+    \prop_gclear:N \g__luatexcn_cjk_family_nfss_prop
+    \int_gincr:N \g__luatexcn_cjk_altgen_int
+    \__luatexcn_cjk_update:
+  }
+\cs_generate_variant:Nn \luatexcn_cjk_add_default_features:n { e }
 
 % 在当前中文字体族的定义上追加选项，另建一族并切换过去（局部生效）
 \NewDocumentCommand \addCJKfontfeatures { m }

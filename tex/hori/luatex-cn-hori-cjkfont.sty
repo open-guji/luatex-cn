@@ -1,0 +1,248 @@
+% Copyright 2026 Open-Guji (https://github.com/open-guji)
+%
+% Licensed under the Apache License, Version 2.0 (the "License");
+% you may not use this file except in compliance with the License.
+% You may obtain a copy of the License at
+%
+%     http://www.apache.org/licenses/LICENSE-2.0
+%
+% Unless required by applicable law or agreed to in writing, software
+% distributed under the License is distributed on an "AS IS" BASIS,
+% WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+% See the License for the specific language governing permissions and
+% limitations under the License.
+
+% luatex-cn-hori-cjkfont.sty — 横排的中西文字体分流（ctex 兼容路线 C2）。
+%
+% 中文字体族与西文字体族各自独立：汉字、假名、全角符号、中文标点用中文
+% 字体，其余用西文字体。命令与 xeCJK / luatexja-fontspec 同名：
+%
+%   \setCJKmainfont[选项]{字体}[选项]     \rmfamily 下的中文字体
+%   \setCJKsansfont / \setCJKmonofont     \sffamily / \ttfamily 下的中文字体
+%   \setCJKfamilyfont{族名}[选项]{字体}[选项]
+%   \newCJKfontfamily[族名]\命令[选项]{字体}[选项]
+%   \CJKfamily{族名}   \CJKfontspec[选项]{字体}[选项]
+%   \addCJKfontfeatures{选项}   \defaultCJKfontfeatures{选项}
+%   \CJKrmdefault  \CJKsfdefault  \CJKttdefault  \CJKfamilydefault
+%
+% 粗体、斜体、字号跟随 NFSS（\bfseries、\itshape、\fontsize）；中文字体族
+% 跟随 \rmfamily / \sffamily / \ttfamily，\CJKfamily 可单独切换。
+% 实现：每次 \selectfont 算出当前中文字体的字体号写进属性，
+% hori/luatex-cn-hori-cjkfont.lua 在 hyphenate 回调里给中文字形换字体。
+% 字体族在第一次用到时才向 fontspec 申请（\setCJKfamilyfont 只登记）。
+
+\NeedsTeXFormat{LaTeX2e}
+\RequirePackage{expl3}
+\ProvidesExplPackage {luatex-cn-hori-cjkfont} {2026/12/06} {0.4.6}
+  {CJK / Western font split for horizontal Chinese typesetting}
+
+\RequirePackage{fontspec}
+
+\msg_new:nnnn { luatex-cn-hori } { cjk-family-undefined }
+  { CJK~font~family~`#1'~is~not~defined. }
+  { Define~it~with~\iow_char:N\\setCJKfamilyfont~first. }
+
+% ============================================================================
+% 中文字体族登记表：族名 → { 选项 } { 字体 }；用到时才建 fontspec 字体族
+% ============================================================================
+\prop_new:N \g__luatexcn_cjk_family_def_prop    % 族名 → {选项}{字体}
+\prop_new:N \g__luatexcn_cjk_family_nfss_prop   % 族名 → NFSS 族名（已建）
+\prop_new:N \g__luatexcn_cjk_fontid_prop        % NFSS族/系列/形状/字号 → 字体号
+\clist_new:N \g__luatexcn_cjk_default_features_clist
+\tl_new:N \l__luatexcn_cjk_family_tl            % 当前中文字体族名
+\tl_new:N \l__luatexcn_cjk_nfss_tl
+\tl_new:N \l__luatexcn_cjk_key_tl
+\tl_new:N \l__luatexcn_cjk_id_tl
+\bool_new:N \l__luatexcn_cjk_in_update_bool
+\int_new:N \g__luatexcn_cjk_anon_int
+
+\tl_new:N \CJKrmdefault
+\tl_set:Nn \CJKrmdefault { rm }
+\tl_new:N \CJKsfdefault
+\tl_set:Nn \CJKsfdefault { sf }
+\tl_new:N \CJKttdefault
+\tl_set:Nn \CJKttdefault { tt }
+\tl_new:N \CJKfamilydefault
+\tl_set:Nn \CJKfamilydefault { \CJKrmdefault }
+
+% 属性：当前中文字体的字体号（未设 = 不换字体）
+\newattribute \luatexcn@cjkfont@attr
+\lua_now:n
+  {
+    luatexcn_cjkfont = require('hori.luatex-cn-hori-cjkfont')
+    luatexcn_cjkfont.register('luatexcn@cjkfont@attr')
+  }
+
+% 显式设置过中文字体：此后中文字符一律用中文字体（不再沿用自带汉字的西文主字体）
+\cs_new_protected:Npn \luatexcn_cjk_mark_explicit:
+  { \lua_now:n { luatexcn_cjkfont.explicit = true } }
+
+% {族名} {选项} {字体}
+\cs_new_protected:Npn \luatexcn_cjk_define_family:nnn #1#2#3
+  {
+    \prop_gput:Nnn \g__luatexcn_cjk_family_def_prop {#1} { {#2} {#3} }
+    \prop_gremove:Nn \g__luatexcn_cjk_family_nfss_prop {#1}
+    % 已缓存的字体号可能属于旧定义：清掉（字体号缓存按 NFSS 族名，
+    % 旧族名不会再被用到，留着无害；这里只是让新定义下次重新解析）
+    \__luatexcn_cjk_update:
+  }
+
+% 取族名对应的 NFSS 族名，没建过就向 fontspec 申请
+\cs_new_protected:Npn \__luatexcn_cjk_nfss:nN #1#2
+  {
+    \prop_get:NnNF \g__luatexcn_cjk_family_nfss_prop {#1} #2
+      {
+        \prop_get:NnNTF \g__luatexcn_cjk_family_def_prop {#1} \l_tmpa_tl
+          {
+            \exp_after:wN \__luatexcn_cjk_create:nnnN \l_tmpa_tl {#1} #2
+          }
+          { \tl_clear:N #2 }
+      }
+  }
+\cs_new_protected:Npn \__luatexcn_cjk_create:nnnN #1#2#3#4
+  {
+    \group_begin:
+      \exp_args:NNe \fontspec_set_family:Nnn \l__luatexcn_cjk_nfss_tl
+        {
+          % 同 luatexja-fontspec：中文字体默认按汉字脚本（hani）取 OpenType 特性
+          Script = CJK ,
+          \clist_use:Nn \g__luatexcn_cjk_default_features_clist { , } ,
+          \exp_not:n {#1}
+        }
+        {#2}
+      \prop_gput:NnV \g__luatexcn_cjk_family_nfss_prop {#3} \l__luatexcn_cjk_nfss_tl
+    \group_end:
+    \prop_get:NnN \g__luatexcn_cjk_family_nfss_prop {#3} #4
+  }
+
+% 每次 \selectfont 之后：按当前中文字体族、系列、形状、字号算出字体号
+\cs_new_protected:Npn \__luatexcn_cjk_update:
+  {
+    % fontspec 建字体族、我们取字体号时都会再调 \selectfont：防重入
+    \bool_if:NF \l__luatexcn_cjk_in_update_bool
+      {
+        \bool_set_true:N \l__luatexcn_cjk_in_update_bool
+        \__luatexcn_cjk_update_aux:
+        \bool_set_false:N \l__luatexcn_cjk_in_update_bool
+      }
+  }
+\cs_new_protected:Npn \__luatexcn_cjk_update_aux:
+  {
+    \exp_args:Ne \__luatexcn_cjk_nfss:nN { \l__luatexcn_cjk_family_tl }
+      \l__luatexcn_cjk_nfss_tl
+    \tl_if_empty:NTF \l__luatexcn_cjk_nfss_tl
+      { \unsetattribute \luatexcn@cjkfont@attr }
+      {
+        \tl_set:Ne \l__luatexcn_cjk_key_tl
+          { \l__luatexcn_cjk_nfss_tl / \f@series / \f@shape / \f@size }
+        \prop_get:NVNF \g__luatexcn_cjk_fontid_prop \l__luatexcn_cjk_key_tl
+          \l__luatexcn_cjk_id_tl
+          { \__luatexcn_cjk_load_id: }
+        \setattribute \luatexcn@cjkfont@attr { \l__luatexcn_cjk_id_tl }
+      }
+  }
+\cs_new_protected:Npn \__luatexcn_cjk_load_id:
+  {
+    \group_begin:
+      \exp_args:NV \fontfamily \l__luatexcn_cjk_nfss_tl
+      \selectfont
+      \tl_gset:Ne \g_tmpa_tl { \int_eval:n { \fontid \font } }
+    \group_end:
+    \prop_gput:NVV \g__luatexcn_cjk_fontid_prop \l__luatexcn_cjk_key_tl \g_tmpa_tl
+    \tl_set_eq:NN \l__luatexcn_cjk_id_tl \g_tmpa_tl
+  }
+\cs_generate_variant:Nn \prop_get:NnNF { NV }
+
+\hook_gput_code:nnn { selectfont } { luatexcn-cjkfont } { \__luatexcn_cjk_update: }
+
+% 中文字体族跟随西文的 \rmfamily / \sffamily / \ttfamily / \normalfont
+\cs_new_protected:Npn \__luatexcn_cjk_follow:N #1
+  { \tl_set:Ne \l__luatexcn_cjk_family_tl {#1} }
+\hook_gput_code:nnn { rmfamily } { luatexcn-cjkfont }
+  { \__luatexcn_cjk_follow:N \CJKrmdefault }
+\hook_gput_code:nnn { sffamily } { luatexcn-cjkfont }
+  { \__luatexcn_cjk_follow:N \CJKsfdefault }
+\hook_gput_code:nnn { ttfamily } { luatexcn-cjkfont }
+  { \__luatexcn_cjk_follow:N \CJKttdefault }
+\hook_gput_code:nnn { normalfont } { luatexcn-cjkfont }
+  { \__luatexcn_cjk_follow:N \CJKfamilydefault }
+\__luatexcn_cjk_follow:N \CJKfamilydefault
+
+% ============================================================================
+% 用户命令（与 xeCJK / luatexja-fontspec 同名同参）
+% ============================================================================
+\NewDocumentCommand \setCJKmainfont { O{} m O{} }
+  {
+    \luatexcn_cjk_mark_explicit:
+    \luatexcn_cjk_define_family:nnn { rm } { #1 , #3 } {#2}
+  }
+\NewDocumentCommand \setCJKsansfont { O{} m O{} }
+  {
+    \luatexcn_cjk_mark_explicit:
+    \luatexcn_cjk_define_family:nnn { sf } { #1 , #3 } {#2}
+  }
+\NewDocumentCommand \setCJKmonofont { O{} m O{} }
+  {
+    \luatexcn_cjk_mark_explicit:
+    \luatexcn_cjk_define_family:nnn { tt } { #1 , #3 } {#2}
+  }
+\NewDocumentCommand \setCJKfamilyfont { m O{} m O{} }
+  { \luatexcn_cjk_define_family:nnn {#1} { #2 , #4 } {#3} }
+
+\NewDocumentCommand \CJKfamily { m }
+  {
+    \prop_if_in:NeTF \g__luatexcn_cjk_family_def_prop {#1}
+      {
+        \tl_set:Ne \l__luatexcn_cjk_family_tl {#1}
+        \__luatexcn_cjk_update:
+      }
+      { \msg_error:nnn { luatex-cn-hori } { cjk-family-undefined } {#1} }
+    \tex_ignorespaces:D
+  }
+\cs_generate_variant:Nn \prop_if_in:NnTF { Ne }
+
+\msg_new:nnn { luatex-cn-hori } { cs-exists }
+  { Control~sequence~\iow_char:N\\#1~is~already~defined. }
+\NewDocumentCommand \newCJKfontfamily { o m O{} m O{} }
+  {
+    \cs_if_exist:NTF #2
+      { \msg_error:nne { luatex-cn-hori } { cs-exists } { \cs_to_str:N #2 } }
+      {
+        \tl_set:Ne \l_tmpa_tl
+          { \IfNoValueTF {#1} { \cs_to_str:N #2 } {#1} }
+        \exp_args:NV \luatexcn_cjk_define_family:nnn \l_tmpa_tl { #3 , #5 } {#4}
+        \cs_set_protected:Npe #2 { \exp_not:N \CJKfamily { \l_tmpa_tl } }
+      }
+  }
+
+\NewDocumentCommand \CJKfontspec { O{} m O{} }
+  {
+    \int_gincr:N \g__luatexcn_cjk_anon_int
+    \tl_set:Ne \l_tmpa_tl { luatexcn-anon- \int_use:N \g__luatexcn_cjk_anon_int }
+    \exp_args:NV \luatexcn_cjk_define_family:nnn \l_tmpa_tl { #1 , #3 } {#2}
+    \exp_args:NV \CJKfamily \l_tmpa_tl
+  }
+
+\NewDocumentCommand \defaultCJKfontfeatures { m }
+  { \clist_gput_right:Nn \g__luatexcn_cjk_default_features_clist {#1} }
+
+% 在当前中文字体族的定义上追加选项，另建一族并切换过去（局部生效）
+\NewDocumentCommand \addCJKfontfeatures { m }
+  {
+    \prop_get:NeNT \g__luatexcn_cjk_family_def_prop
+      { \l__luatexcn_cjk_family_tl } \l_tmpa_tl
+      {
+        \int_gincr:N \g__luatexcn_cjk_anon_int
+        \tl_set:Ne \l_tmpb_tl { luatexcn-anon- \int_use:N \g__luatexcn_cjk_anon_int }
+        \exp_after:wN \__luatexcn_cjk_add_features:nnn \l_tmpa_tl {#1}
+      }
+  }
+\cs_generate_variant:Nn \prop_get:NnNT { Ne }
+\cs_new_protected:Npn \__luatexcn_cjk_add_features:nnn #1#2#3
+  {
+    \exp_args:NV \luatexcn_cjk_define_family:nnn \l_tmpb_tl { #1 , #3 } {#2}
+    \exp_args:NV \CJKfamily \l_tmpb_tl
+  }
+\NewCommandCopy \addCJKfontfeature \addCJKfontfeatures
+
+\endinput

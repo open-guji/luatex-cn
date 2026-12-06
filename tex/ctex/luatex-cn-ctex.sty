@@ -26,8 +26,10 @@
 % 已实现：heading / scheme / sub3section / sub4section 选项；\ctexset 的
 % 名称键（contentsname 等）、today、autoindent；\today（zhnumber）、
 % \chinese、\CTEXnumber、\CTEXdigits、\CTeX；标题（ctexheading）。
-% 已接受但未实现（发警告，不报错）：fontset、zihao、linespread、punct、
-% space 等，分别在路线图 C2（字体）、C3（字号版式）、C5（标点）实现。
+% 字体：fontset 选项（luatex-cn-ctex-fontset.sty）与中西文字体分流
+% （hori/luatex-cn-hori-cjkfont.sty）。
+% 已接受但未实现（发警告，不报错）：zihao、linespread、punct、space 等，
+% 分别在路线图 C3（字号版式）、C5（标点）实现。
 % 设计与进度：docs/CTEX-COMPAT.md
 
 \NeedsTeXFormat{LaTeX2e}
@@ -72,6 +74,8 @@
 \tl_new:N \l__luatexcn_ctex_scheme_tl
 \tl_set:Nn \l__luatexcn_ctex_scheme_tl { chinese }
 \clist_new:N \l__luatexcn_ctex_heading_opts_clist
+\tl_new:N \l__luatexcn_ctex_fontset_tl
+\bool_new:N \l__luatexcn_ctex_fontset_explicit_bool
 
 \keys_define:nn { luatexcn / ctex / option }
   {
@@ -85,6 +89,16 @@
       { \clist_put_right:Nn \l__luatexcn_ctex_heading_opts_clist { sub3section } } ,
     sub4section .code:n =
       { \clist_put_right:Nn \l__luatexcn_ctex_heading_opts_clist { sub4section } } ,
+    % 字体集（C2，见 luatex-cn-ctex-fontset.sty）。显式给出时中文一律用
+    % 字体集的字体；不给时按平台选，且主字体自带汉字时沿用主字体
+    fontset .code:n =
+      {
+        \tl_set:Nn \l__luatexcn_ctex_fontset_tl {#1}
+        \bool_set_true:N \l__luatexcn_ctex_fontset_explicit_bool
+      } ,
+    nofonts    .code:n = { \keys_set:nn { luatexcn / ctex / option } { fontset = none } } ,
+    adobefonts .code:n = { \keys_set:nn { luatexcn / ctex / option } { fontset = adobe } } ,
+    winfonts   .code:n = { \keys_set:nn { luatexcn / ctex / option } { fontset = windows } } ,
     UTF8 .code:n = { } ,
     GBK  .code:n = { \msg_warning:nn { luatex-cn-ctex } { gbk } } ,
     % ctex 的引擎 / 映射选项：luatex-cn 只跑 LuaTeX，没有可选的
@@ -115,6 +129,17 @@
 % 入口 luatex-cn.sty 收集的选项
 \tl_if_exist:NT \g_luatexcn_ctex_options_tl
   { \keys_set:nV { luatexcn / ctex / option } \g_luatexcn_ctex_options_tl }
+
+% ============================================================================
+% 字体集（C2）：中西文字体分流在 hori/luatex-cn-hori-cjkfont.sty
+% ============================================================================
+\RequirePackage { luatex-cn-ctex-fontset }
+\bool_if:NT \l__luatexcn_ctex_fontset_explicit_bool
+  { \luatexcn_cjk_mark_explicit: }
+\exp_args:NV \luatexcn_fontset_use:n \l__luatexcn_ctex_fontset_tl
+% ctex 的 \g__ctex_fontset_tl：个别模板与 ctex 测试读它判断当前字体集
+\tl_if_exist:NF \g__ctex_fontset_tl { \tl_new:N \g__ctex_fontset_tl }
+\tl_gset_eq:NN \g__ctex_fontset_tl \g_luatexcn_fontset_tl
 
 % ============================================================================
 % ctexheading 期望的 ctex 内核接口

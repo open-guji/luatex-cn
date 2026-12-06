@@ -81,6 +81,10 @@ jobs:
             # 中文方案载入 indentfirst（tools）
             zhnumber
             tools
+            # 横排中文字体的默认字体集（Linux = fandol），中西文字体分流测试用
+            fandol
+            # heading 选项复用 ctexheading.sty（随 ctex 宏包发行；不载入 ctex.sty）
+            ctex
 
       # CTAN 镜像抽风时 tlmgr install 会整批下载失败，而 setup-texlive-action 仍把
       # 这份装了一半的 TeX Live 按主键存进 Actions cache；之后每次运行命中主键就跳过
@@ -90,8 +94,8 @@ jobs:
       # 不再需要手工删缓存。补装后再验一次，仍缺包才判失败。
       - name: Verify / repair TeX Live packages
         env:
-          REQUIRED_STY: zhnumber.sty indentfirst.sty xcolor.sty fontspec.sty pgf.sty luatexbase.sty ctablestack.sty enumitem.sty environ.sty trimspaces.sty eso-pic.sty xkeyval.sty etoolbox.sty geometry.sty iftex.sty graphicx.sty
-          REPAIR_PKGS: zhnumber tools latex-bin luatex luaotfload luatexbase ctablestack fontspec iftex geometry graphics enumitem environ trimspaces eso-pic xkeyval etoolbox l3kernel l3packages pgf xcolor
+          REQUIRED_STY: FandolSong-Regular.otf ctexheading.sty zhnumber.sty indentfirst.sty xcolor.sty fontspec.sty pgf.sty luatexbase.sty ctablestack.sty enumitem.sty environ.sty trimspaces.sty eso-pic.sty xkeyval.sty etoolbox.sty geometry.sty iftex.sty graphicx.sty
+          REPAIR_PKGS: fandol ctex zhnumber tools latex-bin luatex luaotfload luatexbase ctablestack fontspec iftex geometry graphics enumitem environ trimspaces eso-pic xkeyval etoolbox l3kernel l3packages pgf xcolor
         run: |
           missing() {
             for f in $REQUIRED_STY; do
@@ -153,6 +157,11 @@ jobs:
 
       - name: Run regression tests
         run: python3 test/regression_test.py check
+
+      - name: Run CJK font split tests
+        # 不依赖基线图像的自校验：横排里每个字形用的字体——汉字与中文标点用中文字体、
+        # 字母数字数学用西文字体，字体族跟随 \rmfamily/\bfseries 等（ctex 兼容 C2）
+        run: python3 test/cjkfont_test.py
 
       - name: Run clreq assertion tests
         # 规范符合性度量断言（像素回归的盲区）：解析 PDF 内容流，
@@ -280,6 +289,7 @@ jobs:
             l3build
             ctex
             zhnumber
+            fandol
             cjk
             tools
             amsmath

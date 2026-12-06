@@ -18,6 +18,7 @@ local tests = {
     "test/unit_test/hori/hori-pipeline-test.lua",
     "test/unit_test/hori/hori-adjust-line-test.lua",
     "test/unit_test/hori/hori-linemark-test.lua",
+    "test/unit_test/hori/hori-cjkfont-test.lua",
 
     -- Util layer (pure functions, no complex deps)
     "test/unit_test/util/utils-test.lua",

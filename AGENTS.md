@@ -233,6 +233,15 @@ python3 test/ctex_compat_test.py
 python3 test/ctex_compat_test.py heading names --keep   # 只跑部分用例并保留编译目录
 ```
 
+### 中西文字体分流测试（CJK Font Split Test）
+```bash
+# 不依赖基线图像的自校验（ctex 兼容 C2）：pre_shipout_filter 里记下每个字形用的
+# 字体，断言汉字与中文标点（含 “”）用中文字体、字母数字数学用西文字体，字体族
+# 跟随 \rmfamily/\sffamily/\bfseries/\itshape，\songti、\CJKfamily、\setCJKmainfont
+# 生效；主字体自带汉字且未显式设中文字体的旧文档沿用主字体。
+python3 test/cjkfont_test.py
+```
+
 ### clreq 断言测试（横排规范符合性）
 ```bash
 # 解析横排 PDF 内容流（字形 x 坐标 + advance），对 clreq 条款做度量断言：

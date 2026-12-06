@@ -63,6 +63,7 @@
 \tl_new:N \l__luatexcn_hori_adjacentpunct_tl
 \tl_new:N \l__luatexcn_hori_linestartbracket_tl
 \tl_new:N \l__luatexcn_hori_cjkspace_tl
+\tl_new:N \l__luatexcn_hori_punctwidth_tl
 \int_new:N \l__luatexcn_hori_widowpenalty_int
 \int_new:N \l__luatexcn_hori_clubpenalty_int
 \fp_new:N \l__luatexcn_hori_rubysize_fp
@@ -131,6 +132,13 @@
       { \tl_set:Nn \l__luatexcn_hori_cjkspace_tl { #1 } },
     cjk-space .initial:n = { remove },
 
+    % 标点宽度方案：full = 全角式（clreq 原则，标点占一字，只在连排与行首行尾
+    % 收回空白）；half = 半角式（所有标点半个字幅）；kaiming = 开明式（句末
+    % 点号。．！？全角，其余半角）。对应 ctex 的 punct=quanjiao/banjiao/kaiming。
+    punct-width .choices:nn = { full , half , kaiming }
+      { \tl_set:Nn \l__luatexcn_hori_punctwidth_tl { #1 } },
+    punct-width .initial:n = { full },
+
     % H1: 引号体例转换 (clreq: 简体横排弯引号先双后单 / 台湾传统引号
     % 先单后双). 默认 keep 不改动来稿用字；auto 按 style 选择；
     % curly/corner 显式指定目标体例（嵌套深度经一一映射保持）。
@@ -180,6 +188,7 @@
           adjacent_punct = '\l__luatexcn_hori_adjacentpunct_tl',
           line_start_bracket = '\l__luatexcn_hori_linestartbracket_tl',
           cjk_space = '\l__luatexcn_hori_cjkspace_tl',
+          punct_width = '\l__luatexcn_hori_punctwidth_tl',
         })
       }
   }
@@ -207,6 +216,8 @@
     引号体例 .meta:n = { quote-style = {#1} },
     汉字间空格 .meta:n = { cjk-space = {#1} },
     漢字間空格 .meta:n = { cjk-space = {#1} },
+    标点宽度 .meta:n = { punct-width = {#1} },
+    標點寬度 .meta:n = { punct-width = {#1} },
     引號體例 .meta:n = { quote-style = {#1} },
     末行对齐 .meta:n = { last-line = {#1} },
     末行對齊 .meta:n = { last-line = {#1} },
@@ -226,7 +237,7 @@
 \luatexcn_zh_values_enable:nn { luatexcn / hori }
   { style , kinsoku-level , cjk-latin-space , line-adjust , line-end-punct ,
     hanging-punct , adjacent-punct , line-start-bracket , quote-style ,
-    orphan-char , last-line , cjk-space ,
+    orphan-char , last-line , cjk-space , punct-width ,
     中西间距 , 中西間距 , 行内调整 , 行內調整 , 标点悬挂 , 標點懸掛 , 避免孤字 }
 
 \ProcessKeysOptions { luatexcn / hori }

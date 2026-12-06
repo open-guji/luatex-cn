@@ -136,6 +136,25 @@ clreq 横排管道排中文。luatex-cn 不依赖 ctex.sty（也就不载入 lua
 - 实现：TeX 端把 glue 登记到横排管道，属性里存序号，管道在插汉字间 / 中西间
   glue 时换成登记值（`luatex-cn-ctex-ltj.sty`、`pipeline.register_skip`）。
 
+### 标点宽度方案（punct，C5）
+
+| ctex 写法 | luatex-cn 横排键 | 效果 |
+|---|---|---|
+| `punct=quanjiao`（默认）、`hangmobanjiao` | `punct-width=full` | 全角式：标点占一个字，只在连排、行首行尾收回空白（clreq 原则） |
+| `punct=banjiao` | `punct-width=half` | 半角式：所有标点（冒号也是）占半个字 |
+| `punct=kaiming` | `punct-width=kaiming` | 开明式：句末点号。．！？全角，其余半角 |
+| `punct=CCT` | `punct-width=full` | 按全角式排，警告一次 |
+| `punct=plain`、`nopunct` | `style=none` | 不调整：用字体原本的字宽，连排也不缩减 |
+
+- `\ctexset{punct=...}` 可在文档中途切换；从 plain 换回时恢复标点调整。
+  未知取值报错，消息同 xeCJK。
+- 中文键名 `标点宽度 = 全角 / 半角 / 开明`。规则在 `shared/luatex-cn-punct-squeeze.lua`
+  （`width_mode_blank`），横排在 `hori-spacing.lua` 接线。
+- 水平盒子（`\hbox`、`\mbox`、表格 l/c/r 单元格等）也走同一套字间规则
+  （hpack_filter）：标点宽度、连排缩减、中西间距、汉字间空格。盒子不断行，
+  行内调整与段末孤字不适用。ctex 的 punct-width01 用 `\hbox` 量宽度，
+  quanjiao / banjiao / kaiming / plain 四项与 ctex（XeLaTeX）数值相同。
+
 ## 测试：ctex 自己的测试集
 
 ```bash
@@ -149,13 +168,16 @@ python3 test/ctex_compat_test.py --keep          # 保留编译目录 test/ctex_
 
 - **编译**：PASS / FAIL / SKIP（直接测 ctex 内部宏包的用例不适用）。主指标。
 - **日志块相同**：l3build 写进日志的每个 `\TEST` 块与 ctex 的期望结果 `.tlg`
-  比较。盒子日志必然不同；名称、中文数字、日期这类与引擎无关的块应当相同。
+  比较（有 `.luatex.tlg` 时与它和 XeTeX 的 `.tlg` 都比，任一相同即算：ctex 在
+  LuaTeX 下有些功能没做，如 punct）。盒子日志必然不同；名称、中文数字、日期这类与引擎无关的块应当相同。
 - **缺字**：日志里 "Missing character" 的个数。C2 之后能编译的用例只剩 punct
   一个有缺字（繁体字，Fandol 字体本来就没有，ctex 用同一款字体也缺）。
 
 CI 里只报告、不失败；达到里程碑后用 `--min-pass N` 防倒退。
 
 ## 进度
+
+C5 punct 后：改导入行 182 / 182、加一行 185 / 185，日志块全部相同的 57 个。
 
 C4「加一行」后：改导入行模式下适用的 182 个全部能编译；加一行模式
 （`--preload`，文档不改）下适用的 185 个全部能编译，包括 thuthesis、pkuthss、
@@ -203,6 +225,5 @@ C0 + C1 完成时（ctex-kit `a296047e27`）：能编译 150 / 184，另有 13 �
 |---|---|
 | `\ctexset{fontset=}`（文档中途换字体集） | C2 余项 |
 | `\ccwd` 按字体实测（现取 1em）、`\ctexset{linestretch=}` | C3 余项 |
-| `punct`、`CJKecglue` | C5 |
 | `\CJKglue` 改写后影响字距、xeCJKfntef | C5 |
 | luatexja 用户命令 | C6 |

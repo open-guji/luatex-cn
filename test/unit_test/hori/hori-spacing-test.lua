@@ -287,4 +287,29 @@ test_utils.run_test("inter_cjk_stretch is configurable", function()
     test_utils.assert_eq(r.glue.stretch, 0.1)
 end)
 
+test_utils.run_test("punct_width=half: punctuation blank removed outright", function()
+    local r = b(0xFF0C, 0x4E00, { punct_width = "half" })  -- ，|一
+    test_utils.assert_true(math.abs(r.glue.width + 0.5) < 1e-9)
+    test_utils.assert_eq(r.glue.shrink, 0)
+    r = b(0x4E00, 0xFF08, { punct_width = "half" })        -- 一|（
+    test_utils.assert_true(math.abs(r.glue.width + 0.5) < 1e-9)
+    r = b(0xFF1A, 0x4E00, { punct_width = "half" })        -- ：|一（冒号也半角）
+    test_utils.assert_true(math.abs(r.glue.width + 0.5) < 1e-9)
+end)
+
+test_utils.run_test("punct_width=kaiming: sentence-end marks stay full width", function()
+    local r = b(0x3002, 0x4E00, { punct_width = "kaiming" })  -- 。|一
+    test_utils.assert_eq(r.glue.width, 0)
+    test_utils.assert_true(r.glue.shrink > 0)
+    r = b(0xFF0C, 0x4E00, { punct_width = "kaiming" })        -- ，|一
+    test_utils.assert_true(math.abs(r.glue.width + 0.5) < 1e-9)
+end)
+
+test_utils.run_test("punct_width=half: adjacent pair ends at one em", function()
+    local r = b(0x300B, 0xFF0C, { punct_width = "half" })  -- 》|，
+    -- 》 的末端空白与 ， 的始端（无）：收回 0.5；不再有缩减余量
+    test_utils.assert_true(math.abs(r.glue.width + 0.5) < 1e-9)
+    test_utils.assert_eq(r.glue.shrink, 0)
+end)
+
 print("All hori-spacing tests passed.")

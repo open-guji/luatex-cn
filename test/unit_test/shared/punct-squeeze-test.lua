@@ -160,3 +160,34 @@ test_utils.run_test("is_bracket 只认开/结夹注符号", function()
     test_utils.assert_true(not sq.is_bracket(COMMA))
     test_utils.assert_true(not sq.is_bracket(HANZI))
 end)
+
+-- ============================================================================
+-- 标点宽度方案（ctex punct=banjiao / kaiming）
+-- ============================================================================
+
+test_utils.run_test("width_mode_blank：全角式不收回", function()
+    approx(sq.width_mode_blank(COMMA, "end", "full", "mainland", "horizontal"), 0)
+    approx(sq.width_mode_blank(COMMA, "end", nil, "mainland", "horizontal"), 0)
+end)
+
+test_utils.run_test("width_mode_blank：半角式收回字面空白，冒号也收", function()
+    approx(sq.width_mode_blank(COMMA, "end", "half", "mainland", "horizontal"), 0.5)
+    approx(sq.width_mode_blank(COMMA, "start", "half", "mainland", "horizontal"), 0)
+    approx(sq.width_mode_blank(0xFF1A, "end", "half", "mainland", "horizontal"), 0.5)
+    approx(sq.width_mode_blank(OPEN, "start", "half", "mainland", "horizontal"), 0.5)
+    approx(sq.width_mode_blank(CLOSE, "end", "half", "mainland", "horizontal"), 0.5)
+    -- 台湾式点号居中：两端各收 1/4
+    approx(sq.width_mode_blank(COMMA, "start", "half", "taiwan", "horizontal"), 0.25)
+    approx(sq.width_mode_blank(COMMA, "end", "half", "taiwan", "horizontal"), 0.25)
+    approx(sq.width_mode_blank(HANZI, "end", "half", "mainland", "horizontal"), 0)
+    approx(sq.width_mode_blank(COMMA, "end", "half", "none", "horizontal"), 0)
+end)
+
+test_utils.run_test("width_mode_blank：开明式句末点号保持全角", function()
+    approx(sq.width_mode_blank(FULLSTOP, "end", "kaiming", "mainland", "horizontal"), 0)
+    approx(sq.width_mode_blank(QUESTION, "end", "kaiming", "mainland", "horizontal"), 0)
+    approx(sq.width_mode_blank(COMMA, "end", "kaiming", "mainland", "horizontal"), 0.5)
+    approx(sq.width_mode_blank(DUNHAO, "end", "kaiming", "mainland", "horizontal"), 0.5)
+    approx(sq.width_mode_blank(OPEN, "start", "kaiming", "mainland", "horizontal"), 0.5)
+end)
+

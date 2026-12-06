@@ -17,7 +17,9 @@ ctex 仓库（CTeX-org/ctex-kit，ctex/test）的每个 l3build 测试 .lvt 都�
 - 编译：PASS（0 个 TeX 错误）/ FAIL（有错误，给出第一个）/ SKIP（不适用，
   如直接测 ctex 内部宏包 ctexhook、ctexpatch 的用例）。这是主指标。
 - 日志：把 l3build 写进日志的 \\TEST 块与 ctex 的期望结果 .tlg 逐块比较，
-  给出「相同块数 / 总块数」。盒子日志里的胶与罚分必然不同，名称、中文数字、
+  给出「相同块数 / 总块数」。有 LuaTeX 专用的 .luatex.tlg 时两份都比，块与
+  任一份相同即算（ctex 在 LuaTeX 下有些功能没做，如 punct，XeTeX 的 .tlg
+  才是该有的结果）。盒子日志里的胶与罚分必然不同，名称、中文数字、
   日期这类与排版引擎无关的块应当相同。
 - 缺字：日志里 "Missing character" 的个数。中西文字体分流（C2）之前，
   横排分支不会自动选中文字体，汉字都会缺字。
@@ -164,15 +166,21 @@ def expected_errors(errors, tlg_text):
     return bool(want) and all(msg(e) in want for e in errors)
 
 
-def compare_log(log, tlg_text):
-    """返回 (相同块数, 期望块数)。"""
+def compare_log(log, tlg_text, alt_tlg_text=None):
+    """返回 (相同块数, 期望块数)。块与 tlg_text 或 alt_tlg_text 任一相同即算。"""
     if tlg_text is None:
         return None
     got = dict(tlg_blocks(log))
     want = tlg_blocks(tlg_text)
-    same = sum(1 for title, body in want
-               if title in got and normalize_block(got[title]) == normalize_block(body))
-    return same, len(want)
+    alt = dict(tlg_blocks(alt_tlg_text)) if alt_tlg_text else {}
+
+    def same(title, body):
+        if title not in got:
+            return False
+        g = normalize_block(got[title])
+        return g == normalize_block(body) or (
+            title in alt and g == normalize_block(alt[title]))
+    return sum(1 for title, body in want if same(title, body)), len(want)
 
 
 PRELOAD_RE = re.compile(r"^(\s*)\\documentclass", re.MULTILINE)
@@ -185,13 +193,14 @@ def rewrite_preload(src):
 
 
 def run_one(name, lvt_path, test_dir, workroot, keep, preload=False):
-    tlg = None
+    found = []
     for cand in (name + ".luatex.tlg", name + ".tlg"):
         p = os.path.join(os.path.dirname(lvt_path), cand)
         if os.path.isfile(p):
             with open(p, encoding="utf-8", errors="replace") as f:
-                tlg = f.read()
-            break
+                found.append(f.read())
+    tlg = found[0] if found else None
+    alt_tlg = found[1] if len(found) > 1 else None
 
     res = {"name": name, "status": None, "detail": "", "log_match": None,
            "missing_chars": 0}
@@ -248,10 +257,10 @@ def run_one(name, lvt_path, test_dir, workroot, keep, preload=False):
 
     errors = ERROR_RE.findall(log)
     res["missing_chars"] = len(MISSING_RE.findall(log))
-    res["log_match"] = compare_log(log, tlg)
+    res["log_match"] = compare_log(log, tlg, alt_tlg)
     if re.search(r"[/(]ctex\.sty|luatexja\.sty", log):
         res.update(status="FAIL", detail="仍载入了 ctex.sty / luatexja")
-    elif errors and tlg is not None and expected_errors(errors, tlg):
+    elif errors and tlg is not None and expected_errors(errors, tlg + (alt_tlg or "")):
         # 测错误处理的用例（如 ctexset-invalid01）：ctex 也报同样的错
         res.update(status="PASS", detail=f"{len(errors)} 个预期中的错误")
     elif errors:

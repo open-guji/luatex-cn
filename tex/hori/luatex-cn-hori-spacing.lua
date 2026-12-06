@@ -57,6 +57,7 @@ local DEFAULT_OPTS = {
                                -- (H2 replaces TeX's proportional use of it
                                -- with the priority-ordered redistribution)
     adjacent_punct = "1.5",    -- 连续标点缩减: "1.5"(clreq 原则) | "1" | "natural"
+    punct_width = "full",      -- 标点宽度方案: full(全角式) | half(半角式) | kaiming(开明式)
 }
 
 -- clreq 连续标点符号的调整：夹注符号与其他符号连排、或夹注符号重复出现
@@ -173,6 +174,29 @@ function M.boundary(prev, next_c, opts)
     end
     if nk == "cjk_punct" then
         next_s, next_cls = punct_side_shrink(next_c, "start", style)
+    end
+    -- 标点宽度方案（半角式 / 开明式）：这些标点的空白不看上下文直接收回，
+    -- 收回的部分不再参与挤压（规则本体在 shared/punct-squeeze）。
+    local width_mode = opts.punct_width or DEFAULT_OPTS.punct_width
+    if width_mode ~= "full" then
+        if pk == "cjk_punct" then
+            local fix = punct_squeeze.width_mode_blank(prev, "end", width_mode,
+                style, "horizontal")
+            if fix > 0 then
+                glue.width = glue.width - fix
+                prev_s = math.max(0, prev_s - fix)
+                if prev_s == 0 then prev_cls = nil end
+            end
+        end
+        if nk == "cjk_punct" then
+            local fix = punct_squeeze.width_mode_blank(next_c, "start", width_mode,
+                style, "horizontal")
+            if fix > 0 then
+                glue.width = glue.width - fix
+                next_s = math.max(0, next_s - fix)
+                if next_s == 0 then next_cls = nil end
+            end
+        end
     end
     local shrink_amount = prev_s + next_s
     -- 连续标点无条件缩减（clreq: 2 → 1.5 字宽，风格可至 1）：夹注符号

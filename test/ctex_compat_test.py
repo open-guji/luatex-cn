@@ -62,6 +62,8 @@ SKIP_REASONS = {
     "fontsize04": "测 ctex 内部宏包 ctexsize",
     "fontsize05": "测 ctex 内部宏包 ctexsize",
     "zihao-sizes01": "测 ctex 内部宏包 ctexsize",
+    "fontset-macnew01": "测 ctex 内部的 macOS 判断与 XeTeX 字形度量",
+    "koma-script": "测 ctex 内部命令 \\ctex_parse_name:NN",
     "engine-option01": "测 ctex 的引擎文件机制（engine=ctextest）",
     "engine-option02": "测 ctex 的引擎文件机制（engine=doesnotexist）",
     # ctex 自己的 build.lua 也排除了这两个（cleveref 与新版 LaTeX 不兼容）

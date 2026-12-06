@@ -2175,6 +2175,9 @@ local function handle_glyph_node(t, ctx, col_buffer, layout_map, grid_height,
         ctx.cur_y_sp = ctx.cur_y_sp + cell_h + gap
         ctx.cur_row = math.floor(ctx.cur_y_sp / grid_height + 0.5)
         ctx.page_has_content = true
+        -- 本列已放了字：\换半页 后的「行末 ^^M 不另起一列」只管空列（抬头字落在
+        -- 第 -1 格时 cur_row 回到 0，不能当成空列）。
+        ctx.after_half_page_break = nil
 
         -- Kinsoku (line-breaking rules) hook:
         -- gap==0 implies grid mode (natural mode has gap>0), so no mode guard needed
@@ -2972,6 +2975,7 @@ local function calculate_grid_positions(head, grid_height, line_limit, n_column,
 
             t = textflow.place_nodes(ctx, t, layout_map, place_params, callbacks)
             ctx.page_has_content = true
+            ctx.after_half_page_break = nil
             -- The note's tail anchor only serves a mark that directly follows it.
             ctx.textflow_tail_next = t
 

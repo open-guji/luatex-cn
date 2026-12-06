@@ -1,0 +1,14 @@
+% \抬头 另起一列后紧接一个与列等高的 \填充文本框：原来文本框按段落缩进算放不下，
+% 又换一列，留下一整列空白（四库总目卷十五职名、御纂经解挤排的一列 22 字）。
+\documentclass[四库全书彩色]{ltc-guji}
+\contentSetup{n-column=9, n-char-per-col=21}
+\设置字体族{TW-Kai}
+\title{文本框}
+\chapter{文本框}
+\begin{document}
+\begin{正文}
+\begin{段落}[indent=3]
+甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉去經愈遠\抬头[0]\填充文本框[21]{世宗憲皇帝以諸注或病庸膚或傷蕪雜不足闡天經地}義之理爰
+\end{段落}
+\end{正文}
+\end{document}

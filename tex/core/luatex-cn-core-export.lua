@@ -437,6 +437,54 @@ function export.collect(list, layout_results, engine_ctx, plugin_contexts, p_inf
                         table.insert(pages[pg].columns[col].characters, char_entry)
                     end
                 end
+            elseif (id == constants.HLIST or id == constants.VLIST)
+                    and (D.get_attribute(t, constants.ATTR_TEXTBOX_HEIGHT) or 0) > 0 then
+                -- 文本框（\填充文本框 等）：框里的字不在 layout_map 里，逐字导出，
+                -- 行号按框高均分估出（type = "textbox"），好让核对工具数得到这些字。
+                local glyphs = {}
+                local function walk(head)
+                    local n = head
+                    while n do
+                        local nid = D.getid(n)
+                        if nid == constants.GLYPH then
+                            local dec = D.get_attribute(n, constants.ATTR_DECORATE_ID)
+                            if not dec or dec == 0 then
+                                table.insert(glyphs, D.getfield(n, "char"))
+                            end
+                        elseif nid == constants.HLIST or nid == constants.VLIST then
+                            walk(D.getlist(n))
+                        end
+                        n = D.getnext(n)
+                    end
+                end
+                walk(D.getlist(t))
+                local pg = pos.page or 0
+                local col = pos.col or 0
+                local start_row = 0
+                if g_height > 0 then
+                    start_row = math.floor((pos.y_sp or 0) / g_height + 0.5)
+                end
+                local h_rows = D.get_attribute(t, constants.ATTR_TEXTBOX_HEIGHT) or 1
+                local rtl_col = p_cols - 1 - col
+                local abs_x_pt = (text_position.get_column_x(rtl_col, col_geom) + shift_x + half_thickness) * SP_TO_PT
+                if pages[pg] and #glyphs > 0 then
+                    if not pages[pg].columns[col] then
+                        pages[pg].columns[col] = {
+                            col_index = col,
+                            position = { left_x = abs_x_pt, right_x = abs_x_pt },
+                            characters = {},
+                        }
+                    end
+                    for i, cc in ipairs(glyphs) do
+                        table.insert(pages[pg].columns[col].characters, {
+                            char = utf8.char(cc),
+                            unicode = cc,
+                            row_index = start_row + math.floor((i - 1) * h_rows / #glyphs),
+                            type = "textbox",
+                            confidence = 1.0,
+                        })
+                    end
+                end
             end
         end
         t = D.getnext(t)

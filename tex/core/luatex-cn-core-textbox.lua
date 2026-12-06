@@ -676,6 +676,15 @@ function textbox.place_textbox_node(ctx, node, tb_w, tb_h, params, callbacks)
     local in_table = ctx.table_start_col ~= nil
 
     -- Handle vertical overflow
+    -- A column holding nothing but its indent (e.g. right after \抬头 or a paragraph
+    -- start) does not get any roomier by wrapping: wrapping there only left an empty
+    -- column behind. Pull the box up instead, as far as it needs, but not above the top.
+    local column_empty = ctx.cur_row <= math.max(ctx.cur_column_indent or 0, 0)
+    if not in_table and column_empty and ctx.cur_row + tb_h > params.effective_limit
+            and tb_h <= params.effective_limit then
+        ctx.cur_row = math.max(params.effective_limit - tb_h, 0)
+        ctx.cur_y_sp = ctx.cur_row * (params.grid_height or 655360)
+    end
     if not in_table and ctx.cur_row + tb_h > params.effective_limit then
         callbacks.flush()
         callbacks.wrap(false, false) -- reset_indent=false, reset_content=false

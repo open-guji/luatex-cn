@@ -21,8 +21,11 @@
 
 \NeedsTeXFormat{LaTeX2e}
 \RequirePackage{expl3}
-\ProvidesExplPackage {ctex} {2026/12/06} {0.4.6}
+\ProvidesExplPackage {luatex-cn-ctex-shim} {2026/12/06} {0.4.6}
   {luatex-cn substitute for ctex (horizontal Chinese typesetting)}
+% 以替身的文件名登记（否则 LaTeX 警告包名与文件名不符），再记一份 ctex，
+% \@ifpackageloaded{ctex} 照常为真
+\cs_gset_eq:cc { ver@ctex.sty } { ver@luatex-cn-ctex-shim.sty }
 
 % 替身载入时 \@currname 是本文件名，选项挂在它名下；全部收下，交给 luatex-cn
 \DeclareOption* { }

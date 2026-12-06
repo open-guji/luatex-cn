@@ -31,8 +31,6 @@
   { \iow_char:N \\ltjsetparameter~key~`#1'~is~accepted~but~not~implemented~yet;~
     it~has~no~effect. }
   { See~docs/CTEX-COMPAT.md~in~luatex-cn~for~the~roadmap. }
-\msg_new:nnn { luatex-cn-ctex } { ltj-infinite-glue }
-  { Infinite~stretch~or~shrink~in~`#1'~is~treated~as~finite. }
 
 \newattribute \luatexcn@kanjiskip@attr
 \newattribute \luatexcn@xkanjiskip@attr
@@ -48,10 +46,6 @@
 \cs_new_protected:Npn \__luatexcn_ltj_set_skip:nn #1#2
   {
     \skip_set:Nn \l__luatexcn_ltj_skip {#2}
-    \bool_lazy_or:nnT
-      { \int_compare_p:nNn { \tex_gluestretchorder:D \l__luatexcn_ltj_skip } > { 0 } }
-      { \int_compare_p:nNn { \tex_glueshrinkorder:D \l__luatexcn_ltj_skip } > { 0 } }
-      { \msg_warning:nnn { luatex-cn-ctex } { ltj-infinite-glue } {#1} }
     \tl_set:ce { l__luatexcn_ltj_#1_tl } { \skip_use:N \l__luatexcn_ltj_skip }
     \bool_if:cT { l__luatexcn_ltj_#1_bool }
       { \__luatexcn_ltj_apply_skip:nn {#1} { \l__luatexcn_ltj_skip } }
@@ -66,7 +60,9 @@
           tex.sprint(require('hori.luatex-cn-hori-pipeline').register_skip(
             \dim_to_decimal_in_sp:n { \l__luatexcn_ltj_skip } ,
             \dim_to_decimal_in_sp:n { \tex_gluestretch:D \l__luatexcn_ltj_skip } ,
-            \dim_to_decimal_in_sp:n { \tex_glueshrink:D \l__luatexcn_ltj_skip }))
+            \dim_to_decimal_in_sp:n { \tex_glueshrink:D \l__luatexcn_ltj_skip } ,
+            \int_eval:n { \tex_gluestretchorder:D \l__luatexcn_ltj_skip } ,
+            \int_eval:n { \tex_glueshrinkorder:D \l__luatexcn_ltj_skip }))
         }
       \scan_stop:
   }
@@ -86,7 +82,7 @@
     \prop_gput:NeV \g__luatexcn_ltj_range_prop { \int_eval:n {#1} }
       \l__luatexcn_ltj_range_tl
   }
-\cs_generate_variant:Nn \prop_gput:Nnn { NeV }
+\cs_generate_variant:Nn \prop_gput:Nnn { NeV , Nee }
 \cs_new_protected:Npn \__luatexcn_ltj_range_item:w #1 - #2 - #3 \q_stop
   {
     \tl_put_right:Ne \l__luatexcn_ltj_range_tl
@@ -99,6 +95,9 @@
 \cs_new_protected:Npn \__luatexcn_ltj_jacharrange:n #1
   {
     \int_set:Nn \l_tmpa_int {#1}
+    \prop_gput:Nee \g__luatexcn_ltj_range_state_prop
+      { \int_abs:n { \l_tmpa_int } }
+      { \int_compare:nNnTF \l_tmpa_int > 0 { true } { false } }
     \prop_get:NeNT \g__luatexcn_ltj_range_prop { \int_abs:n { \l_tmpa_int } }
       \l__luatexcn_ltj_range_tl
       {
@@ -119,8 +118,38 @@
         \__luatexcn_ltj_jacharrange_aux:nn
       }
   }
+% 文档或模板写的 \ltjdefcharrange{n}{…}：同 luatexja，把这些字符归入区间 n
+% （追加，不覆盖区间原有的字符），并立即按区间 n 当前的中/西文属性生效——
+% 例如 ustcthesis 写 \ltjdefcharrange{6}{"2460-"2473}，让带圈数字用中文字体。
+% 区间属性取 ctex 的默认 jacharrange（+6 +7 +9 为中文），之后随 jacharrange 更新。
+\prop_new:N \g__luatexcn_ltj_range_state_prop
+\clist_map_inline:nn { 1 , 2 , 3 , 4 , 5 , 8 }
+  { \prop_gput:Nnn \g__luatexcn_ltj_range_state_prop {#1} { false } }
+\clist_map_inline:nn { 6 , 7 , 9 }
+  { \prop_gput:Nnn \g__luatexcn_ltj_range_state_prop {#1} { true } }
 \NewDocumentCommand \ltjdefcharrange { m m }
-  { \luatexcn_ltj_def_char_range:nn {#1} {#2} }
+  {
+    \tl_clear:N \l__luatexcn_ltj_range_tl
+    \clist_map_inline:nn {#2}
+      { \__luatexcn_ltj_range_item:w ##1 - - \q_stop }
+    \tl_set_eq:NN \l_tmpb_tl \l__luatexcn_ltj_range_tl
+    \prop_get:NeNF \g__luatexcn_ltj_range_prop { \int_eval:n {#1} }
+      \l__luatexcn_ltj_range_tl
+      { \tl_clear:N \l__luatexcn_ltj_range_tl }
+    \tl_put_right:NV \l__luatexcn_ltj_range_tl \l_tmpb_tl
+    \prop_gput:NeV \g__luatexcn_ltj_range_prop { \int_eval:n {#1} }
+      \l__luatexcn_ltj_range_tl
+    \prop_get:NeNT \g__luatexcn_ltj_range_state_prop { \int_eval:n {#1} }
+      \l_tmpa_tl
+      {
+        \int_set:Nn \l_tmpa_int
+          { \str_if_eq:VnTF \l_tmpa_tl { true } { 1 } { -1 } }
+        \exp_last_unbraced:NV \__luatexcn_ltj_jacharrange_aux:nn
+          \l_tmpb_tl { } { }
+      }
+  }
+\cs_generate_variant:Nn \prop_get:NnNF { Ne }
+\cs_generate_variant:Nn \prop_get:NnNT { Ne }
 \luatexcn_ltj_def_char_range:nn { 1 } { "80-"36F, "1E00-"1EFF }
 \luatexcn_ltj_def_char_range:nn { 2 } { "370-"4FF, "1F00-"1FFF }
 \luatexcn_ltj_def_char_range:nn { 3 }

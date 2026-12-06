@@ -26,7 +26,8 @@ luatex-cn 的横排管道按 W3C《中文排版需求》（clreq）排版。
 之后文档里的 `ctexart` / `ctexrep` / `ctexbook` / `ctexbeamer`、`\usepackage{ctex}`，
 以及论文模板在类文件里载入的 ctex，都改由 luatex-cn 处理。`\@ifclassloaded{ctexart}`、
 `\@ifpackageloaded{ctex}` 仍然为真，模板照常走 ctex 分支。已验证 thuthesis、pkuthss、
-elegantbook 三个模板可以编译。
+elegantbook、ustcthesis、fduthesis 五个模板和 lshort-zh-cn（一份不太短的 LaTeX2ε 介绍）可以编译，
+后三份与 ctex + XeLaTeX 的结果逐页对照过（`test/ctex_realdoc_test.py`）。
 
 这一行也可以带选项，比如 `\RequirePackage[fontset=fandol]{luatex-cn}`；
 文档自己给 ctex 的选项写在后面，同名时以文档的为准。
@@ -99,6 +100,9 @@ ctex 自带的测试集（ctex-kit `ctex/test`）在两种方式下都能全部�
   破折号、省略号不拆开。
 - **段末孤字**：段落最后一行至少两个字（可带标点），由前一行借字。
 - **中西文间距**：汉字与西文、数字之间留 1/4 字宽，可挤到 1/8、拉到 1/2。
+- **断行与分页**：上面几条让一部分段落的断行位置与 ctex 不同，个别段落会多出或
+  少一行，分页随之前后错开几行。lshort-zh-cn（138 页）、ustcthesis、fduthesis
+  三份文档的总页数与 ctex 相同。
 - **默认版式**：与 ctex 相同，`\usepackage{luatex-cn}` 默认五号字、1.3 倍行距；
   文档类给了 10pt / 12pt 时按类的字号。
 

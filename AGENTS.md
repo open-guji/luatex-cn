@@ -234,6 +234,15 @@ python3 test/ctex_compat_test.py heading names --keep   # 只跑部分用例并�
 python3 test/ctex_compat_test.py --preload   # 「加一行」模式：文档不动，\documentclass 前插 \RequirePackage{luatex-cn}
 ```
 
+### 真实 ctex 文档对照（Real ctex Documents）
+```bash
+# lshort-zh-cn、ustcthesis、fduthesis 按固定 commit 下载到 test/ctex_realdoc/（不入库），
+# 用 ctex + XeLaTeX 与「加一行」的 luatex-cn + LuaLaTeX 各编一遍，比较错误、缺字、
+# 页数、只在 luatex-cn 出现的警告；--pages 另出逐页差异。只报告不失败，需要 latexmk。
+python3 test/ctex_realdoc_test.py
+python3 test/ctex_realdoc_test.py ustc --pages
+```
+
 ### 中西文字体分流测试（CJK Font Split Test）
 ```bash
 # 不依赖基线图像的自校验（ctex 兼容 C2）：pre_shipout_filter 里记下每个字形用的

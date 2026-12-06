@@ -169,6 +169,28 @@ test_utils.run_test("cjk space: space between hanzi and Latin kept", function()
     test_utils.assert_eq(seq[2].width, 200000)
 end)
 
+test_utils.run_test("cjk space: space after full-width comma before Latin removed", function()
+    -- 「中文， abc」同 xeCJK 排成「中文，abc」：逗号自带的空白已经隔开
+    local seq = run({ glyph(0xFF0C), word_space(200000, 0, 0), glyph(0x61) })
+    for _, d in ipairs(seq) do
+        test_utils.assert_true(d.id ~= GLUE or d.width ~= 200000)
+    end
+end)
+
+test_utils.run_test("cjk space: space after ） before a box becomes a zero-width break", function()
+    local box = test_utils.make_direct_node(node.id("hlist"), { width = 100,
+        list = glyph(0x61) })
+    local seq = run({ glyph(0xFF09), word_space(200000, 0, 0), box })
+    test_utils.assert_eq(#seq, 3)
+    test_utils.assert_eq(seq[2].id, GLUE)
+    test_utils.assert_eq(seq[2].width, 0)
+end)
+
+test_utils.run_test("cjk space: Latin before （ keeps its space", function()
+    local seq = run({ glyph(0x61), word_space(200000, 0, 0), glyph(0xFF08) })
+    test_utils.assert_eq(seq[2].width, 200000)
+end)
+
 test_utils.run_test("cjk space: keep option leaves the space", function()
     local seq = run({ glyph(0x4E00), word_space(200000, 0, 0), glyph(0x4E8C) },
                     { cjk_space = "keep" })

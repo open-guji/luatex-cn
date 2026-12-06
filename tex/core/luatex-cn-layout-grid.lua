@@ -2792,6 +2792,17 @@ local function calculate_grid_positions(head, grid_height, line_limit, n_column,
                     if (outside and (after_text or bare_column)) or stale_page
                         or (ctx.cur_column_indent or 0) == tf_taitou_val then
                         D.set_attribute(t, constants.ATTR_INDENT, 0)
+                        if constants.is_taitou_indent(D.get_attribute(t, constants.ATTR_FIRST_INDENT)) then
+                            D.set_attribute(t, constants.ATTR_FIRST_INDENT, 0)
+                        end
+                        -- base_indent / first_indent were resolved above from the
+                        -- taitou value. The note's overflow goes on in the next
+                        -- column, which must start at the paragraph indent again,
+                        -- not the taitou row (「國初諸家……如一字音訓」 split across
+                        -- columns put 「之類」 one row too high).
+                        local _, _, _, _, _, _, bi, fi =
+                            resolve_node_indent(t, id, ctx, block_start_cols, grid_height, line_limit)
+                        base_indent, first_indent = bi, fi
                     end
                 end
                 apply_indentation(ctx, indent)

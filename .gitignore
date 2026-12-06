@@ -90,3 +90,6 @@ test/fonts/
 
 # wiki PDF 构建用 emoji 字体（build_wiki_pdf.py 按需下载）
 文档/fonts/
+
+# ctex 兼容性测试：按固定 commit 下载的 ctex 测试集与编译目录
+test/ctex_compat/

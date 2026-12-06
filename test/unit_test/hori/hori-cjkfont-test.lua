@@ -42,3 +42,12 @@ test_utils.run_test("set_class: 用户可改判字符类", function()
 end)
 
 print("All hori-cjkfont tests passed.")
+
+test_utils.run_test("register_altmap: 同一张表只登记一次，序号从 1 起", function()
+    local a = cjkfont.register_altmap("19968-19968:5;19977-19977:5;")
+    local b = cjkfont.register_altmap("19968-19968:5;19977-19977:5;")
+    local c = cjkfont.register_altmap("20108-20108:6;")
+    test_utils.assert_eq(a, b)
+    test_utils.assert_true(c ~= a)
+    test_utils.assert_true(a >= 1)
+end)

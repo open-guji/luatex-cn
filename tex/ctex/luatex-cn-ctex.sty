@@ -352,11 +352,25 @@
     space .default:n = { true } ,
   }
 
+% ---- 分区备用字体（同 ctex 在 LuaLaTeX 下的 luatexja AlternateFont） -------
+% declarecharrange = { {名}{区间}, ... }；之后 \setCJKmainfont{字体}[名, ...]
+% 为该区间定备用字体。clearalternatefont / resetalternatefont 关掉 / 恢复，
+% 不给值时作用于当前中文字体族
+\keys_define:nn { ctex }
+  {
+    declarecharrange .code:n =
+      { \clist_map_inline:nn {#1} { \luatexcn_cjk_declare_range:nn ##1 } } ,
+    declarecharrange .value_required:n = true ,
+    clearalternatefont .code:n =
+      { \exp_args:Ne \luatexcn_cjk_clear_alt:n { \tl_if_blank:nTF {#1} { \luatexcn_cjk_current_family: } {#1} } } ,
+    resetalternatefont .code:n =
+      { \exp_args:Ne \luatexcn_cjk_reset_alt:n { \tl_if_blank:nTF {#1} { \luatexcn_cjk_current_family: } {#1} } } ,
+  }
+
 % ---- 已接受、尚未实现的 \ctexset 键 -----------------------------------------
 \clist_map_inline:nn
   {
-    linestretch , captiondelimiter , fontset , punct ,
-    clearalternatefont , resetalternatefont , declarecharrange
+    linestretch , captiondelimiter , fontset , punct
   }
   {
     \keys_define:nn { ctex }

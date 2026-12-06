@@ -238,7 +238,8 @@ python3 test/ctex_compat_test.py heading names --keep   # 只跑部分用例并�
 # 不依赖基线图像的自校验（ctex 兼容 C2）：pre_shipout_filter 里记下每个字形用的
 # 字体，断言汉字与中文标点（含 “”）用中文字体、字母数字数学用西文字体，字体族
 # 跟随 \rmfamily/\sffamily/\bfseries/\itshape，\songti、\CJKfamily、\setCJKmainfont
-# 生效；主字体自带汉字且未显式设中文字体的旧文档沿用主字体。
+# 生效；主字体自带汉字且未显式设中文字体的旧文档沿用主字体；分区备用字体
+# （declarecharrange、AlternateFont、clear/resetalternatefont）逐字检查。
 python3 test/cjkfont_test.py
 ```
 

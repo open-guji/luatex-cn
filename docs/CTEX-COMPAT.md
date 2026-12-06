@@ -54,6 +54,14 @@ clreq 横排管道排中文。luatex-cn 不依赖 ctex.sty（也就不载入 lua
 - `fontset`：fandol、windows、mac（同 macnew）、ubuntu、adobe、founder、none；
   不给时按平台选（Windows → windows，macOS → mac，其余 → fandol），所选字体集
   没装时退回 fandol 并警告。
+- **分区备用字体**（同 ctex 在 LuaLaTeX 下的 luatexja AlternateFont）：
+  `\ctexset{declarecharrange = { {名}{区间}, ... }}` 声明区间（码位、`` `字 ``、
+  `a->b`）；`\setCJKmainfont{字体}[名, 其他选项]` 让整条命令只为该区间定一款
+  备用字体（主字体不变）；`名 = {字体}{选项}`、
+  `AlternateFont = { {区间}{字体}{选项}, ... }`、`CharRange = {区间}` 同 ctex。
+  字体空 = 主字体，`*` 换成主字体名。备用字体也跟随粗体、斜体、字号。
+  `\ctexset{clearalternatefont / resetalternatefont = 族名}` 关掉 / 恢复，
+  不给值时作用于当前中文字体族。
 - **兼容旧的横排文档**：没显式设中文字体（`\setCJKmainfont`、`fontset=`）、而当前
   字体本身就是中文字体（含「一」）时不换字体。过去横排文档直接
   `\setmainfont{某中文字体}`，这样排出的结果不变。
@@ -119,8 +127,11 @@ CI 里只报告、不失败；达到里程碑后用 `--min-pass N` 防倒退。
 
 ## 进度
 
-C6 起步（luatexja 参数命令）后：**能编译 181 / 184**，余下 3 个是 AlternateFont、
-ctex 的 macOS 内部宏、koma-script 调 ctex 内部命令。
+分区备用字体之后：**适用的 182 个全部能编译**。fontset-macnew01（测 ctex 内部的
+macOS 判断与 XeTeX 字形度量）、koma-script（测 ctex 内部命令 `\ctex_parse_name:NN`）
+改记为不适用，不适用共 15 个。
+
+C6 起步（luatexja 参数命令）后：能编译 181 / 184。
 
 C3（字号版式）完成时：能编译 179 / 184，日志块全部相同的 56 个。余下 5 个
 见下表。选项的版面效果由 `test/ctex_option_test.py` 逐项断言。
@@ -156,7 +167,7 @@ C0 + C1 完成时（ctex-kit `a296047e27`）：能编译 150 / 184，另有 13 �
 
 | 功能 | 阶段 |
 |---|---|
-| AlternateFont / `declarecharrange` / `\ctexset{fontset=}` | C2 余项 |
+| `\ctexset{fontset=}`（文档中途换字体集） | C2 余项 |
 | `\ccwd` 按字体实测（现取 1em）、`\ctexset{linestretch=}` | C3 余项 |
 | `punct`、`CJKecglue` | C5 |
 | thuthesis、pkuthss、elegantbook 等内部载入 ctex 的模板 | C5 |

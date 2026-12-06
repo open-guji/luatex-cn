@@ -131,6 +131,36 @@ SETCJK_EXPECT = [
     ("\\setCJKmainfont：字母不受影响", "A", "lmroman10-regular"),
 ]
 
+# 分区备用字体（luatexja AlternateFont / ctex declarecharrange）
+ALT_DOC = r"""
+\documentclass{article}
+\usepackage[fontset=none]{luatex-cn}
+\setCJKmainfont{FandolSong-Regular.otf}[ItalicFont = FandolKai-Regular.otf]
+\ctexset{declarecharrange = { {Tian}{`天}, {Di}{`地 -> `地} }}
+\setCJKmainfont{FandolHei-Regular.otf}[Tian, ItalicFont = FandolFang-Regular.otf]
+\setCJKsansfont{FandolSong-Regular.otf}[
+  Di = {FandolKai-Regular.otf},
+  AlternateFont = { {`宇, `宙} {FandolHei-Regular.otf} {Color=00FF00} }]
+DUMP
+\begin{document}
+天玄{\itshape 天黄}{\sffamily 地宇宙洪}
+{\ctexset{clearalternatefont}天日}
+{\ctexset{clearalternatefont}\ctexset{resetalternatefont}天月}
+\clearpage
+\end{document}
+"""
+ALT_EXPECT = [
+    ("区间名单独出现：该区间用这款字体", "天", None),  # 见下方逐处检查
+    ("区间外的字用主字体", "玄", "FandolSong"),
+    ("备用字体同样有斜体（ItalicFont）", "黄", "FandolKai"),
+    ("区间名 = {字体}", "地", "FandolKai"),
+    ("AlternateFont = {{区间}{字体}{选项}}", "宇", "FandolHei"),
+    ("AlternateFont 多个码位", "宙", "FandolHei"),
+    ("sffamily 区间外", "洪", "FandolSong"),
+    ("clearalternatefont 后区间外不受影响", "日", "FandolSong"),
+    ("resetalternatefont 后区间外不受影响", "月", "FandolSong"),
+]
+
 
 def compile_doc(src, workdir, name):
     path = os.path.join(workdir, name + ".tex")
@@ -189,6 +219,16 @@ def main():
         fails += check("旧文档：主字体是中文字体", LEGACY_DOC, LEGACY_EXPECT, d, "legacy")
         fails += check("显式 fontset", EXPLICIT_DOC, EXPLICIT_EXPECT, d, "explicit")
         fails += check("\\setCJKmainfont", SETCJK_DOC, SETCJK_EXPECT, d, "setcjk")
+        fails += check("分区备用字体", ALT_DOC,
+                       [e for e in ALT_EXPECT if e[2] is not None], d, "alt")
+        # 「天」出现四次，按顺序：正文 / 斜体 / clear 后 / reset 后
+        _, glyphs = compile_doc(ALT_DOC, d, "alt")
+        got = glyphs.get("天", [])
+        want = ["FandolHei", "FandolFang", "FandolSong", "FandolHei"]
+        ok = len(got) == 4 and all(w in g for w, g in zip(want, got))
+        print(f"  [{'OK' if ok else 'FAIL'}]  天：正文 / 斜体 / clear 后 / reset 后 → "
+              f"{', '.join(got)}（应为 {', '.join(want)}）")
+        fails += not ok
     print()
     if fails:
         print(f"中西文字体分流：{fails} 项失败")

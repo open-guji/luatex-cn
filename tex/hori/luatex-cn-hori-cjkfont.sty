@@ -67,10 +67,11 @@
 
 % 属性：当前中文字体的字体号（未设 = 不换字体）
 \newattribute \luatexcn@cjkfont@attr
+\newattribute \luatexcn@cjkalt@attr
 \lua_now:n
   {
     luatexcn_cjkfont = require('hori.luatex-cn-hori-cjkfont')
-    luatexcn_cjkfont.register('luatexcn@cjkfont@attr')
+    luatexcn_cjkfont.register('luatexcn@cjkfont@attr', 'luatexcn@cjkalt@attr')
   }
 
 % 显式设置过中文字体：此后中文字符一律用中文字体（不再沿用自带汉字的西文主字体）
@@ -80,11 +81,229 @@
 % {族名} {选项} {字体}
 \cs_new_protected:Npn \luatexcn_cjk_define_family:nnn #1#2#3
   {
+    % 选项里的分区备用字体（CharRange、AlternateFont、已声明的区间名）
+    % 先拆出来，余下的交给 fontspec
+    \tl_set:Nn \l__luatexcn_cjk_curfont_tl {#3}
+    \clist_clear:N \l__luatexcn_cjk_charrange_clist
+    \tl_clear:N \l__luatexcn_cjk_newalt_tl
+    \keys_set_known:nnN { luatexcn / cjkalt } {#2} \l__luatexcn_cjk_rest_clist
+    \clist_if_empty:NTF \l__luatexcn_cjk_charrange_clist
+      {
+        \exp_args:NnV \__luatexcn_cjk_define_main:nnn {#1}
+          \l__luatexcn_cjk_rest_clist {#3}
+        \prop_gput:NnV \g__luatexcn_cjk_alt_prop {#1} \l__luatexcn_cjk_newalt_tl
+      }
+      {
+        % 整条命令只为这些区间定一款备用字体，主字体不变
+        \exp_args:NVV \__luatexcn_cjk_alt_add:nnn
+          \l__luatexcn_cjk_charrange_clist \l__luatexcn_cjk_rest_clist {#3}
+        \prop_get:NnNF \g__luatexcn_cjk_alt_prop {#1} \l_tmpa_tl
+          { \tl_clear:N \l_tmpa_tl }
+        \tl_put_right:NV \l_tmpa_tl \l__luatexcn_cjk_newalt_tl
+        \prop_gput:NnV \g__luatexcn_cjk_alt_prop {#1} \l_tmpa_tl
+      }
+    \int_gincr:N \g__luatexcn_cjk_altgen_int
+    \__luatexcn_cjk_update:
+  }
+\cs_generate_variant:Nn \prop_gput:Nnn { NnV }
+\cs_new_protected:Npn \__luatexcn_cjk_define_main:nnn #1#2#3
+  {
     \prop_gput:Nnn \g__luatexcn_cjk_family_def_prop {#1} { {#2} {#3} }
     \prop_gremove:Nn \g__luatexcn_cjk_family_nfss_prop {#1}
-    % 已缓存的字体号可能属于旧定义：清掉（字体号缓存按 NFSS 族名，
-    % 旧族名不会再被用到，留着无害；这里只是让新定义下次重新解析）
+    % 已缓存的字体号属于旧 NFSS 族名，不会再被用到；新定义下次重新解析
+  }
+
+% ============================================================================
+% 分区备用字体（luatexja-fontspec 的 AlternateFont / CharRange，ctex 的
+% declarecharrange）。区间写法：码位、`字、a->b（a 或 b 可空），或已声明的
+% 区间名。每款备用字体是一个匿名字体族，粗体、斜体、字号同样跟随 NFSS。
+% ============================================================================
+\prop_new:N \g__luatexcn_cjk_range_prop        % 区间名 → {lo}{hi}{lo}{hi}...
+\prop_new:N \g__luatexcn_cjk_alt_prop          % 族名 → {{备用族名}{区间}}...
+\prop_new:N \g__luatexcn_cjk_alt_cleared_prop  % 被 clearalternatefont 关掉的族
+\prop_new:N \g__luatexcn_cjk_altid_prop        % 族/系列/形状/字号/代 → 表序号
+\int_new:N \g__luatexcn_cjk_altgen_int
+\int_new:N \g__luatexcn_cjk_alt_int
+\tl_new:N \l__luatexcn_cjk_curfont_tl
+\clist_new:N \l__luatexcn_cjk_charrange_clist
+\clist_new:N \l__luatexcn_cjk_rest_clist
+\tl_new:N \l__luatexcn_cjk_newalt_tl
+\tl_new:N \l__luatexcn_cjk_ranges_tl
+\tl_new:N \l__luatexcn_cjk_altspec_tl
+\tl_new:N \l__luatexcn_cjk_alts_tl
+\tl_new:N \l__luatexcn_cjk_altkey_tl
+\tl_new:N \l__luatexcn_cjk_altid_tl
+
+% 区间 clist → {lo}{hi}... 存进 #2
+\cs_new_protected:Npn \__luatexcn_cjk_ranges:nN #1#2
+  {
+    \tl_clear:N #2
+    \clist_map_inline:nn {#1}
+      {
+        \prop_get:NnNTF \g__luatexcn_cjk_range_prop {##1} \l_tmpb_tl
+          { \tl_put_right:NV #2 \l_tmpb_tl }
+          {
+            \tl_if_in:nnTF {##1} { -> }
+              { \__luatexcn_cjk_range_pair:wN ##1 \q_stop #2 }
+              { \tl_put_right:Ne #2 { { \int_eval:n {##1} } { \int_eval:n {##1} } } }
+          }
+      }
+  }
+\cs_new_protected:Npn \__luatexcn_cjk_range_pair:wN #1 -> #2 \q_stop #3
+  {
+    \tl_put_right:Ne #3
+      {
+        { \int_eval:n { \tl_if_blank:nTF {#1} { "80 } {#1} } }
+        { \int_eval:n { \tl_if_blank:nTF {#2} { \c_max_char_int } {#2} } }
+      }
+  }
+
+% 新增一款备用字体：#1 = 区间，#2 = fontspec 选项，#3 = 字体名（空或 * 用主字体）
+\cs_new_protected:Npn \__luatexcn_cjk_alt_add:nnn #1#2#3
+  {
+    \__luatexcn_cjk_ranges:nN {#1} \l__luatexcn_cjk_ranges_tl
+    \int_gincr:N \g__luatexcn_cjk_alt_int
+    \tl_set:Ne \l_tmpb_tl { luatexcn-alt- \int_use:N \g__luatexcn_cjk_alt_int }
+    \tl_set:Ne \l_tmpa_tl { \tl_trim_spaces:n {#3} }
+    \tl_if_blank:VT \l_tmpa_tl
+      { \tl_set_eq:NN \l_tmpa_tl \l__luatexcn_cjk_curfont_tl }
+    \use:e
+      {
+        \__luatexcn_cjk_define_main:nnn { \l_tmpb_tl } { \exp_not:n {#2} }
+          { \exp_not:V \l_tmpa_tl }
+      }
+    \tl_put_right:Ne \l__luatexcn_cjk_newalt_tl
+      { { { \l_tmpb_tl } { \exp_not:V \l__luatexcn_cjk_ranges_tl } } }
+  }
+\cs_generate_variant:Nn \__luatexcn_cjk_alt_add:nnn { VVn }
+% AlternateFont 的一项：{区间}{字体}{选项}（同 ctex / luatexja-fontspec；
+% 字体空 = 主字体，含 * 时 * 换成主字体名；选项可省）
+\cs_new_protected:Npn \__luatexcn_cjk_alt_item:w #1#2#3#4 \q_stop
+  {
+    \tl_set:Nn \l_tmpa_tl {#2}
+    \tl_replace_all:NnV \l_tmpa_tl { * } \l__luatexcn_cjk_curfont_tl
+    \use:e
+      {
+        \__luatexcn_cjk_alt_add:nnn { \exp_not:n {#1} } { \exp_not:n {#3} }
+          { \exp_not:V \l_tmpa_tl }
+      }
+  }
+\cs_generate_variant:Nn \tl_replace_all:Nnn { NnV }
+% 「区间名 = 值」：值是 {字体}{选项}，或单写字体名（l3keys 已剥掉外层括号）
+\cs_new_protected:Npn \__luatexcn_cjk_alt_value:nn #1#2
+  {
+    \tl_if_head_is_group:nTF {#2}
+      { \__luatexcn_cjk_alt_item:w {#1} #2 { } \q_stop }
+      { \__luatexcn_cjk_alt_item:w {#1} {#2} { } \q_stop }
+  }
+
+\keys_define:nn { luatexcn / cjkalt }
+  {
+    CharRange .code:n = { \clist_put_right:Nn \l__luatexcn_cjk_charrange_clist {#1} } ,
+    AlternateFont .code:n =
+      { \clist_map_inline:nn {#1} { \__luatexcn_cjk_alt_item:w ##1 { } \q_stop } } ,
+  }
+
+% 声明区间：#1 = 名字，#2 = 区间 clist。之后 \setCJK*font 的选项里
+% 「名字」单独出现 = 本命令为该区间定备用字体；「名字 = {字体}{选项}」= 加一款
+\cs_new_protected:Npn \luatexcn_cjk_declare_range:nn #1#2
+  {
+    \__luatexcn_cjk_ranges:nN {#2} \l__luatexcn_cjk_ranges_tl
+    \prop_gput:NeV \g__luatexcn_cjk_range_prop { \tl_trim_spaces:n {#1} }
+      \l__luatexcn_cjk_ranges_tl
+    \keys_if_exist:neF { luatexcn / cjkalt } { \tl_trim_spaces:n {#1} }
+      {
+        \keys_define:ne { luatexcn / cjkalt }
+          {
+            \tl_trim_spaces:n {#1} .code:n =
+              {
+                \exp_not:N \tl_if_blank:nTF {##1}
+                  {
+                    \exp_not:N \clist_put_right:Nn
+                      \exp_not:N \l__luatexcn_cjk_charrange_clist
+                      { \tl_trim_spaces:n {#1} }
+                  }
+                  {
+                    \exp_not:N \__luatexcn_cjk_alt_value:nn
+                      { \tl_trim_spaces:n {#1} } {##1}
+                  }
+              }
+          }
+      }
+  }
+\cs_generate_variant:Nn \prop_gput:NnV { NeV }
+\cs_generate_variant:Nn \keys_if_exist:nnF { ne }
+\cs_generate_variant:Nn \keys_define:nn { ne }
+
+% 关掉 / 恢复某些族的备用字体（#1 = 族名 clist）
+\cs_new_protected:Npn \luatexcn_cjk_clear_alt:n #1
+  {
+    \clist_map_inline:nn {#1} { \prop_gput:Nnn \g__luatexcn_cjk_alt_cleared_prop {##1} { } }
+    \int_gincr:N \g__luatexcn_cjk_altgen_int
     \__luatexcn_cjk_update:
+  }
+\cs_new_protected:Npn \luatexcn_cjk_reset_alt:n #1
+  {
+    \clist_map_inline:nn {#1} { \prop_gremove:Nn \g__luatexcn_cjk_alt_cleared_prop {##1} }
+    \int_gincr:N \g__luatexcn_cjk_altgen_int
+    \__luatexcn_cjk_update:
+  }
+\cs_new:Npn \luatexcn_cjk_current_family: { \l__luatexcn_cjk_family_tl }
+
+% \selectfont 时：当前族有备用字体就登记「区间 → 字体号」表，属性存序号
+\cs_new_protected:Npn \__luatexcn_cjk_update_alt:
+  {
+    \prop_get:NeNTF \g__luatexcn_cjk_alt_prop { \l__luatexcn_cjk_family_tl }
+      \l__luatexcn_cjk_alts_tl
+      {
+        \bool_lazy_or:nnTF
+          { \tl_if_empty_p:N \l__luatexcn_cjk_alts_tl }
+          { \prop_if_in_p:Ne \g__luatexcn_cjk_alt_cleared_prop { \l__luatexcn_cjk_family_tl } }
+          { \unsetattribute \luatexcn@cjkalt@attr }
+          { \__luatexcn_cjk_alt_attr:N \l__luatexcn_cjk_alts_tl }
+      }
+      { \unsetattribute \luatexcn@cjkalt@attr }
+  }
+\cs_generate_variant:Nn \prop_get:NnNTF { Ne }
+\cs_generate_variant:Nn \prop_if_in_p:Nn { Ne }
+\cs_new_protected:Npn \__luatexcn_cjk_alt_attr:N #1
+  {
+    \tl_set:Ne \l__luatexcn_cjk_altkey_tl
+      {
+        \l__luatexcn_cjk_family_tl / \f@series / \f@shape / \f@size /
+        \int_use:N \g__luatexcn_cjk_altgen_int
+      }
+    \prop_get:NVNF \g__luatexcn_cjk_altid_prop \l__luatexcn_cjk_altkey_tl \l__luatexcn_cjk_altid_tl
+      {
+        \tl_clear:N \l__luatexcn_cjk_altspec_tl
+        \tl_map_inline:Nn #1 { \__luatexcn_cjk_alt_spec:nn ##1 }
+        \tl_set:Ne \l__luatexcn_cjk_altid_tl
+          {
+            \lua_now:e
+              { tex.sprint(luatexcn_cjkfont.register_altmap('\l__luatexcn_cjk_altspec_tl')) }
+          }
+        \prop_gput:NVV \g__luatexcn_cjk_altid_prop \l__luatexcn_cjk_altkey_tl
+          \l__luatexcn_cjk_altid_tl
+      }
+    \setattribute \luatexcn@cjkalt@attr { \l__luatexcn_cjk_altid_tl }
+  }
+% #1 = 备用族名，#2 = {lo}{hi}...
+\cs_new_protected:Npn \__luatexcn_cjk_alt_spec:nn #1#2
+  {
+    \__luatexcn_cjk_nfss:nN {#1} \l__luatexcn_cjk_nfss_tl
+    \tl_if_empty:NF \l__luatexcn_cjk_nfss_tl
+      {
+        \__luatexcn_cjk_fontid:N \l__luatexcn_cjk_id_tl
+        \__luatexcn_cjk_alt_spec_aux:nn #2 { } { }
+      }
+  }
+\cs_new_protected:Npn \__luatexcn_cjk_alt_spec_aux:nn #1#2
+  {
+    \tl_if_blank:nF {#1}
+      {
+        \tl_put_right:Ne \l__luatexcn_cjk_altspec_tl { #1 - #2 : \l__luatexcn_cjk_id_tl ; }
+        \__luatexcn_cjk_alt_spec_aux:nn
+      }
   }
 
 % 取族名对应的 NFSS 族名，没建过就向 fontspec 申请
@@ -133,12 +352,20 @@
     \tl_if_empty:NTF \l__luatexcn_cjk_nfss_tl
       { \unsetattribute \luatexcn@cjkfont@attr }
       {
-        \tl_set:Ne \l__luatexcn_cjk_key_tl
-          { \l__luatexcn_cjk_nfss_tl / \f@series / \f@shape / \f@size }
-        \prop_get:NVNF \g__luatexcn_cjk_fontid_prop \l__luatexcn_cjk_key_tl
-          \l__luatexcn_cjk_id_tl
-          { \__luatexcn_cjk_load_id: }
+        \__luatexcn_cjk_fontid:N \l__luatexcn_cjk_id_tl
         \setattribute \luatexcn@cjkfont@attr { \l__luatexcn_cjk_id_tl }
+      }
+    \__luatexcn_cjk_update_alt:
+  }
+% \l__luatexcn_cjk_nfss_tl 族在当前系列/形状/字号下的字体号 → #1
+\cs_new_protected:Npn \__luatexcn_cjk_fontid:N #1
+  {
+    \tl_set:Ne \l__luatexcn_cjk_key_tl
+      { \l__luatexcn_cjk_nfss_tl / \f@series / \f@shape / \f@size }
+    \prop_get:NVNF \g__luatexcn_cjk_fontid_prop \l__luatexcn_cjk_key_tl #1
+      {
+        \__luatexcn_cjk_load_id:
+        \tl_set_eq:NN #1 \l__luatexcn_cjk_id_tl
       }
   }
 \cs_new_protected:Npn \__luatexcn_cjk_load_id:

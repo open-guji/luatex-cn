@@ -99,12 +99,52 @@ local function is_cjk_font(fid)
     return v
 end
 
+-- 分区备用字体（luatexja 的 AlternateFont、ctex 的 declarecharrange）：
+-- TeX 端按「当前字体族/系列/形状/字号」登记一张表 {{lo, hi, fid}, ...}，
+-- 属性里存表的序号。落在区间里的中文字形改用对应字体。
+local ALT_ATTR
+local alt_maps = {}
+local alt_index = {}
+
+--- spec = "lo-hi:fid;lo-hi:fid;..."（同一区间可重复，先登记者优先）
+function M.register_altmap(spec)
+    local i = alt_index[spec]
+    if i then return i end
+    local map = {}
+    for lo, hi, fid in spec:gmatch("(%d+)%-(%d+):(%d+)") do
+        map[#map + 1] = { tonumber(lo), tonumber(hi), tonumber(fid) }
+    end
+    i = #alt_maps + 1
+    alt_maps[i] = map
+    alt_index[spec] = i
+    return i
+end
+
+local function alt_font(n, c)
+    if not ALT_ATTR then return nil end
+    local v = D.get_attribute(n, ALT_ATTR)
+    local map = v and alt_maps[v]
+    if not map then return nil end
+    for _, r in ipairs(map) do
+        if c >= r[1] and c <= r[2] then return r[3] end
+    end
+    return nil
+end
+
 --- 把中文类字形改用属性里的中文字体。返回改动的字形数（测试用）。
 function M.apply(head_d)
     local changed = 0
     local explicit = M.explicit
     for n, c, fid in D.traverse_glyph(head_d) do
         if M.is_cjk(c) then
+            local af = alt_font(n, c)
+            if af and af > 0 then
+                if af ~= fid then
+                    D.setfont(n, af)
+                    changed = changed + 1
+                end
+                goto next_glyph
+            end
             local cf = D.get_attribute(n, ATTR)
             if cf and cf ~= unset and cf > 0 and cf ~= fid then
                 if explicit or not is_cjk_font(fid) then
@@ -113,6 +153,7 @@ function M.apply(head_d)
                 end
             end
         end
+        ::next_glyph::
     end
     return changed
 end
@@ -133,7 +174,8 @@ local function hyphenate(head, tail)
     end
 end
 
-function M.register(attr_name)
+function M.register(attr_name, alt_attr_name)
+    if alt_attr_name then ALT_ATTR = luatexbase.attributes[alt_attr_name] end
     if registered then return end
     ATTR = luatexbase.attributes[attr_name]
     luatexbase.add_to_callback("hyphenate", hyphenate, CALLBACK)

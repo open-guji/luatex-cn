@@ -33,6 +33,7 @@ clreq 横排管道排中文。luatex-cn 不依赖 ctex.sty（也就不载入 lua
 | `\usepackage[...]{ctex}` | `luatex-cn-ctex-shim.sty`：以 ctex 的名义登记，选项转交 luatex-cn |
 | `\documentclass[...]{ctexart}` | `luatex-cn-ctexart.cls`：选项里 ctex 认识的交给 luatex-cn（加 `heading`），其余交给 article；`zihao=5/-4` 换成 10pt / 12pt（同 ctexart） |
 | `ctexrep` / `ctexbook` / `ctexbeamer` | 同上，底层是 report / book / beamer |
+| `\usepackage{luatexja}` / `luatexja-fontspec` / `luatexja-preset` | 替身：以 `scheme=plain` 载入 luatex-cn（同 luatexja，不改字号、行距、标题与名称） |
 | 都没有 | `\begin{document}` 前自动载入 luatex-cn |
 
 - 预载时的选项（`\RequirePackage[scheme=plain]{luatex-cn}`）与文档自己给 ctex
@@ -155,6 +156,24 @@ clreq 横排管道排中文。luatex-cn 不依赖 ctex.sty（也就不载入 lua
   行内调整与段末孤字不适用。ctex 的 punct-width01 用 `\hbox` 量宽度，
   quanjiao / banjiao / kaiming / plain 四项与 ctex（XeLaTeX）数值相同。
 
+### luatexja 用户接口（C6）
+
+用 luatexja 写的中文文档，加一行（见上）后 `luatexja*.sty` 换成替身；也可以
+直接 `\usepackage[scheme=plain]{luatex-cn}`。提供的命令（`luatex-cn-ctex-ltj.sty`）：
+
+| luatexja 写法 | 落到 |
+|---|---|
+| `\setmainjfont` / `\setsansjfont` / `\setmonojfont` | `\setCJKmainfont` 系列 |
+| `\newjfontfamily`、`\newjfontface`、`\renewjfontfamily`、`\setjfontfamily`、`\providejfontfamily` | `\newCJKfontfamily` |
+| `\jfontspec`、`\addjfontfeature(s)`、`\defaultjfontfeatures` | `\CJKfontspec`、`\addCJKfontfeatures`、`\defaultCJKfontfeatures` |
+| `\mcfamily` / `\gtfamily` | 中文衬线（rm）/ 无衬线（sf）字体族 |
+| 字体选项 `AltFont = {{Range=..., Font=..., 特性}}` | 分区备用字体（区间写法 `"4E00-"9FFF`） |
+| 字体选项 `YokoFeatures` | 直接并入字体特性；`JFM`、`JFMVar`、`TateFeatures`、`TateFont`、`NoEmbed` 忽略 |
+| `\ltjsetparameter{kanjiskip, xkanjiskip, autospacing, autoxspacing, jacharrange}` | 横排管道的汉字间 / 中西间 glue（守组）；关掉 autospacing 再打开时恢复先前的设定值 |
+| `\ltjgetparameter`、`\ltjdefcharrange` | 同名 |
+
+其余 `\ltjsetparameter` 键接受并警告一次。日文专有的 JFM、假名、竖排机制不在范围内。
+
 ## 测试：ctex 自己的测试集
 
 ```bash
@@ -226,4 +245,4 @@ C0 + C1 完成时（ctex-kit `a296047e27`）：能编译 150 / 184，另有 13 �
 | `\ctexset{fontset=}`（文档中途换字体集） | C2 余项 |
 | `\ccwd` 按字体实测（现取 1em）、`\ctexset{linestretch=}` | C3 余项 |
 | `\CJKglue` 改写后影响字距、xeCJKfntef | C5 |
-| luatexja 用户命令 | C6 |
+| luatexja 的 `\jfont`、JFM、`\ltjsetparameter` 的其余键 | 不计划（日文专有） |

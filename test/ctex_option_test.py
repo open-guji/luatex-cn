@@ -12,14 +12,16 @@ ctex 自己的测试集（test/ctex_compat_test.py）只能看「能不能编译
    （12pt）就不按号数重排；zihao=-4、linespread=1.5、scheme=plain；\\zihao{n}
    的字号与基线距；未定义号数报错。数值与 ctex 相同（word 字号体系）。
 3. \\ziju（C3）：汉字间距 = 倍数 × 字号，随字号变化，出组恢复。
-4. \\ltjsetparameter{kanjiskip / xkanjiskip}、\\ctexset{experiment/CJKecglue}
-   （C6 起步）：汉字间、中西文间距按设定值，守组；\\ltjgetparameter 读回。
+4. \\ltjsetparameter{kanjiskip / xkanjiskip / autospacing / autoxspacing}、
+   \\ctexset{experiment/CJKecglue}（C6）：汉字间、中西文间距按设定值，守组；
+   关掉 autospacing 后再打开恢复先前的设定值；\\ltjgetparameter 读回。
 6. punct（C5）：quanjiao 全角式（默认）、banjiao 半角式（冒号也半角）、kaiming
    开明式（句末点号全角）、CCT（按全角式）、plain / nopunct（不调整，连排的
    」，也不缩减）、\\ctexset{punct=...}。量「甲，乙」等词的宽度（以字号计）。
 5. 「加一行」（C4）：文档不动，只在 \\documentclass 前加
    \\RequirePackage{luatex-cn}。ctexart / ctexbook / \\usepackage{ctex} 换成
-   luatex-cn，类选项与预载选项都生效，ctexbook 的章标题是「第一章」。
+   luatex-cn，类选项与预载选项都生效，ctexbook 的章标题是「第一章」；
+   luatexja-fontspec 文档同样换成 luatex-cn，且不改字号行距（同 luatexja）。
 
 需要 Fandol 字体（TeX Live 的 fandol 包）。
 
@@ -270,6 +272,10 @@ LTJ_DOC = r"""\documentclass{article}
 
 \typeout{VAL k0=\ltjgetparameter{kanjiskip}}
 \noindent 庚辛English
+
+{\ltjsetparameter{kanjiskip=5pt, xkanjiskip=10pt, autospacing=false, autoxspacing=false}%
+\noindent 子丑Foo
+{\ltjsetparameter{autospacing, autoxspacing}卯辰Bar}\par}
 \end{document}
 """
 
@@ -297,13 +303,22 @@ def check_ltj(workdir):
             pos[w] = (x0, x1)
 
     def gap(a, b):
-        return pos[b][0] - pos[a][1] if a in pos and b in pos else None
+        if a in pos and b in pos:
+            return pos[b][0] - pos[a][1]
+        # 中西之间没有间距时 pdftotext 把两边连成一个词：间距为 0
+        if any(a + b in w for _, _, w in words):
+            return 0.0
+        return None
 
     bp = 72 / 72.27
     cases = [
         ("kanjiskip=5pt：汉字间 5pt", "丙", "丁", 5 * bp),
         ("xkanjiskip=10pt：中西间 10pt", "丁", "Hello", 10 * bp),
         ("CJKecglue=20pt：中西间 20pt", "戊", "World", 20 * bp),
+        ("autospacing=false：汉字间无 kanjiskip", "子", "丑", 0.0),
+        ("autoxspacing=false：中西间无间距", "丑", "Foo", 0.0),
+        ("再打开：用先前设的 kanjiskip 5pt", "卯", "辰", 5 * bp),
+        ("再打开：用先前设的 xkanjiskip 10pt", "辰", "Bar", 10 * bp),
         ("出组恢复：汉字间无字距", "庚", "辛", 0.0),
     ]
     fails = 0
@@ -420,6 +435,9 @@ PRELOAD_CASES = [
      "\\documentclass{article}\n\\usepackage[zihao=-4]{ctex}", "",
      {"normal": "12.045", "hori": "yes", "ctexset": "yes",
       "ctexsty": "yes"}, "中文正文"),
+    ("luatexja-fontspec 文档：不改字号行距", r"\RequirePackage{luatex-cn}",
+     "\\documentclass{article}\n\\usepackage{luatexja-fontspec}\n\\setmainjfont{FandolSong}", "",
+     {"normal": "10", "spread": "", "hori": "yes"}, "中文正文"),
     ("只加一行、没用 ctex：开头时自动载入", r"\RequirePackage{luatex-cn}",
      r"\documentclass{article}", "",
      {"hori": "yes"}, "中文正文"),

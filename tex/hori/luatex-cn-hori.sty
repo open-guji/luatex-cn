@@ -35,13 +35,17 @@
 
 % HR2: luatexja performs its own CJK spacing / kinsoku in the same callbacks
 % (JLReq semantics); running both would double-process every paragraph.
+% （「加一行」模式下的 luatexja 替身也叫 luatexja，它不算）
 \@ifpackageloaded { luatexja }
   {
+    \tl_if_exist:NF \g_luatexcn_luatexja_shim_tl
+    {
     \msg_new:nnn { luatex-cn-hori } { luatexja-conflict }
       { luatex-cn-hori~and~luatexja~(also~loaded~by~ctex~under~LuaLaTeX)~
         are~mutually~exclusive:~both~insert~CJK~spacing~and~line-break~
         penalties.~Load~only~one~of~them. }
     \msg_error:nn { luatex-cn-hori } { luatexja-conflict }
+    }
   }
   { }
 

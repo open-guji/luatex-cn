@@ -162,6 +162,34 @@ ALT_EXPECT = [
 ]
 
 
+# luatexja-fontspec 写法的文档，只在 \documentclass 前加一行（C6）
+LTJ_DOC = r"""
+\RequirePackage{luatex-cn}
+\documentclass{article}
+\usepackage{luatexja-fontspec}
+\setmainjfont[BoldFont=FandolSong-Bold.otf, JFM=ujis, YokoFeatures={Color=0000FF},
+  AltFont={{Range={`丁}, Font=FandolKai-Regular.otf}}]{FandolSong-Regular.otf}
+\setsansjfont{FandolHei-Regular.otf}
+\newjfontfamily\fang{FandolFang-Regular.otf}
+DUMP
+\begin{document}
+甲A丁\textbf{乙}{\gtfamily 丙}{\sffamily 戊}{\gtfamily\mcfamily 己}{\fang 庚}
+{\jfontspec{FandolKai-Regular.otf}辛}
+\clearpage
+\end{document}
+"""
+LTJ_EXPECT = [
+    ("\\setmainjfont：汉字", "甲", "FandolSong-Regular"),
+    ("\\setmainjfont：字母仍用西文字体", "A", "lmroman"),
+    ("AltFont 的 Range / Font", "丁", "FandolKai"),
+    ("BoldFont", "乙", "FandolSong-Bold"),
+    ("\\gtfamily → \\setsansjfont 的字体", "丙", "FandolHei"),
+    ("\\sffamily 同样跟随", "戊", "FandolHei"),
+    ("\\mcfamily 换回", "己", "FandolSong-Regular"),
+    ("\\newjfontfamily", "庚", "FandolFang"),
+    ("\\jfontspec", "辛", "FandolKai"),
+]
+
 def compile_doc(src, workdir, name):
     path = os.path.join(workdir, name + ".tex")
     with open(path, "w", encoding="utf-8") as f:
@@ -219,6 +247,7 @@ def main():
         fails += check("旧文档：主字体是中文字体", LEGACY_DOC, LEGACY_EXPECT, d, "legacy")
         fails += check("显式 fontset", EXPLICIT_DOC, EXPLICIT_EXPECT, d, "explicit")
         fails += check("\\setCJKmainfont", SETCJK_DOC, SETCJK_EXPECT, d, "setcjk")
+        fails += check("luatexja-fontspec 写法（加一行）", LTJ_DOC, LTJ_EXPECT, d, "ltj")
         fails += check("分区备用字体", ALT_DOC,
                        [e for e in ALT_EXPECT if e[2] is not None], d, "alt")
         # 「天」出现四次，按顺序：正文 / 斜体 / clear 后 / reset 后

@@ -17,7 +17,6 @@ local punct_table = require("shared.luatex-cn-punct-table")
 local M = {}
 
 local D = node.direct
-local GLYPH = node.id("glyph")
 
 -- ============================================================================
 -- 字符分类

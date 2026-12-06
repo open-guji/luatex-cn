@@ -150,6 +150,14 @@ DOCS = [
         pdfs=["示例/论辩的魂灵/论辩的魂灵.pdf"],
     ),
     Doc(
+        tex="示例/现代横排·ctex迁移/迁移示例.tex",
+        pdfs=["示例/现代横排·ctex迁移/迁移示例.pdf"],
+        images=[
+            Png("示例/现代横排·ctex迁移/page-1.png", page=1),
+            Png("示例/现代横排·ctex迁移/page-2.png", page=2),
+        ],
+    ),
+    Doc(
         tex="示例/首页展示/example.tex",
         pdfs=["示例/首页展示/example.pdf"],
         images=[Png("示例/首页展示/example.png", page=1)],

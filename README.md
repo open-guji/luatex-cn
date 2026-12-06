@@ -144,6 +144,16 @@ lualatex test.tex
 
 标点宽度、行首行尾禁则、中西文间距等规则即刻生效，详见 [Wiki 横排页](https://github.com/open-guji/luatex-cn/wiki/Horizontal)。
 
+### 已有 ctex 文档？加一行就能用
+
+```latex
+\RequirePackage{luatex-cn}   % 加在 \documentclass 前面，文档其余部分不用改
+\documentclass{ctexart}
+```
+
+用 `lualatex` 编译即可，ctex 的选项、`\ctexset` 与命令照常可用，论文模板也行。
+详见 [从 ctex 迁移](docs/CTEX-MIGRATION.md) 与 [示例](示例/现代横排·ctex迁移/迁移示例.tex)。
+
 ## 功能特性
 
 | 功能 | 说明 | Wiki 文档 |

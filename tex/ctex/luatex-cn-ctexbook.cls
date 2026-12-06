@@ -18,8 +18,11 @@
 
 \NeedsTeXFormat{LaTeX2e}
 \RequirePackage{expl3}
-\ProvidesExplClass {ctexbook} {2026/12/06} {0.4.6}
+\ProvidesExplClass {luatex-cn-ctexbook} {2026/12/06} {0.4.6}
   {luatex-cn substitute for ctexbook}
+% 以替身的文件名登记（否则 LaTeX 警告类名与文件名不符），再记一份 ctexbook，
+% \@ifclassloaded{ctexbook} 照常为真
+\cs_gset_eq:cc { ver@ctexbook.cls } { ver@luatex-cn-ctexbook.cls }
 \file_input:n { luatex-cn-ctexclass.def }
 % 选项全部在 \luatexcn_ctexclass_load:n 里按名字分拣
 \DeclareOption* { }

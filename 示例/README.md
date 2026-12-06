@@ -77,6 +77,19 @@
 
 ---
 
+### 🔁 从 ctex 迁移 — 现有 ctex 文档加一行
+
+![ctex 迁移示例](./现代横排·ctex迁移/page-1.png)
+
+**这个例子展示了什么**
+- ➕ 只加一行 — `\RequirePackage{luatex-cn}` 放在 `\documentclass{ctexart}` 前面，其余照写
+- 🧩 ctex 接口 — `fontset`、`punct`、`\ctexset`、`\today`、`\chinese`、`\zihao` 与 ctex 写法相同
+- 📐 clreq 横排 — 标点挤压、禁则、中西间距由 luatex-cn 处理
+
+**[查看源码](./现代横排·ctex迁移/迁移示例.tex)** | **[查看 PDF](./现代横排·ctex迁移/迁移示例.pdf)** | **[迁移指南](../docs/CTEX-MIGRATION.md)**
+
+---
+
 ## 🎯 如何使用这些例子
 
 ### 1. 直接阅读 PDF
@@ -112,6 +125,9 @@ lualatex 史记.tex
 
 **做现代竖排书籍？**
 → 看 《秦楚之际月表》，这是最简洁的现代风格。
+
+**手上有 ctex 文档？**
+→ 看 《从 ctex 迁移》，在 `\documentclass` 前加一行就能用 LuaLaTeX 编译。
 
 ---
 

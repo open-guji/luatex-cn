@@ -32,6 +32,7 @@ local KERN = node.id("kern")
 local PENALTY = node.id("penalty")
 local WHATSIT = node.id("whatsit")
 local MATH = node.id("math")
+local HLIST = node.id("hlist")
 
 -- Adjustment-class attribute for the H2 redistribution pass
 local ATTR_ADJUST_CLASS = luatexbase.attributes.cnhoriadjustclass
@@ -353,6 +354,11 @@ function pipeline.process(head_d)
             blocked = false
         elseif id == KERN or id == WHATSIT then
             -- transparent for boundary purposes (font kerns, marks)
+        elseif id == HLIST and not D.getfield(curr, "list")
+            and D.getfield(curr, "width") == 0 then
+            -- 空盒子（\null = \hbox{}；\verb、\leavevmode\null 都会放一个）
+            -- 不占位也没有内容，不应挡住边界：否则「，\verb|x|」处没有断点、
+            -- 「八\verb|x|」处没有中西间距。保留 prev_glyph，同 kern。
         elseif id == GLUE and not blocked and prev_node == prev_glyph
             and is_removable_cjk_space(curr, prev_glyph) then
             -- 删去后两字直接相邻，下一轮按普通汉字边界处理

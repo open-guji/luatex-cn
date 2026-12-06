@@ -79,6 +79,15 @@ Horizontal text is one line away:
 
 Punctuation widths, line-breaking rules and Chinese-Western spacing take effect immediately; see the [Wiki horizontal page](https://github.com/open-guji/luatex-cn/wiki/EN:Horizontal).
 
+Already have a ctex document? Add one line before `\documentclass` and compile with `lualatex`:
+
+```latex
+\RequirePackage{luatex-cn}   % the rest of the document stays as it is
+\documentclass{ctexart}
+```
+
+ctex's options, `\ctexset` keys and commands keep working, thesis templates included. See the [ctex migration guide](docs/CTEX-MIGRATION.md) (Chinese).
+
 ## Features
 
 | Feature | Description | Wiki |

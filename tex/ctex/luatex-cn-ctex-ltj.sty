@@ -43,7 +43,8 @@
 \tl_new:N \l__luatexcn_ltj_xkanjiskip_tl
 
 \skip_new:N \l__luatexcn_ltj_skip
-% #1 = kanjiskip / xkanjiskip，#2 = glue
+% #1 = kanjiskip / xkanjiskip，#2 = glue。autospacing / autoxspacing 关着时
+% 只记下设定值，等打开时再生效（同 luatexja）
 \cs_new_protected:Npn \__luatexcn_ltj_set_skip:nn #1#2
   {
     \skip_set:Nn \l__luatexcn_ltj_skip {#2}
@@ -52,6 +53,13 @@
       { \int_compare_p:nNn { \tex_glueshrinkorder:D \l__luatexcn_ltj_skip } > { 0 } }
       { \msg_warning:nnn { luatex-cn-ctex } { ltj-infinite-glue } {#1} }
     \tl_set:ce { l__luatexcn_ltj_#1_tl } { \skip_use:N \l__luatexcn_ltj_skip }
+    \bool_if:cT { l__luatexcn_ltj_#1_bool }
+      { \__luatexcn_ltj_apply_skip:nn {#1} { \l__luatexcn_ltj_skip } }
+  }
+% 把 glue 登记到横排管道，属性存序号
+\cs_new_protected:Npn \__luatexcn_ltj_apply_skip:nn #1#2
+  {
+    \skip_set:Nn \l__luatexcn_ltj_skip {#2}
     \use:c { luatexcn@#1@attr } =
       \lua_now:e
         {
@@ -146,9 +154,37 @@
     xkanjiskip .code:n = { \__luatexcn_ltj_set_skip:nn { xkanjiskip } {#1} } ,
     jacharrange .code:n =
       { \clist_map_inline:nn {#1} { \__luatexcn_ltj_jacharrange:n {##1} } } ,
+    % 是否插 kanjiskip / xkanjiskip（守组）。关掉 = 该处间距为 0、无伸缩
+    autospacing .choice: ,
+    autospacing / true  .code:n = { \__luatexcn_ltj_auto:nn { kanjiskip } { true } } ,
+    autospacing / false .code:n = { \__luatexcn_ltj_auto:nn { kanjiskip } { false } } ,
+    autospacing .default:n = { true } ,
+    autoxspacing .choice: ,
+    autoxspacing / true  .code:n = { \__luatexcn_ltj_auto:nn { xkanjiskip } { true } } ,
+    autoxspacing / false .code:n = { \__luatexcn_ltj_auto:nn { xkanjiskip } { false } } ,
+    autoxspacing .default:n = { true } ,
     unknown .code:n =
       { \__luatexcn_ctex_warn_once:nV { ltj-key-not-implemented } \l_keys_key_str } ,
   }
+
+% autospacing / autoxspacing：#1 = kanjiskip / xkanjiskip，#2 = true / false
+\bool_new:N \l__luatexcn_ltj_kanjiskip_bool
+\bool_new:N \l__luatexcn_ltj_xkanjiskip_bool
+\bool_set_true:N \l__luatexcn_ltj_kanjiskip_bool
+\bool_set_true:N \l__luatexcn_ltj_xkanjiskip_bool
+\cs_new_protected:Npn \__luatexcn_ltj_auto:nn #1#2
+  {
+    \use:c { bool_set_ #2 :c } { l__luatexcn_ltj_#1_bool }
+    \str_if_eq:nnTF {#2} { true }
+      {
+        % 恢复：设过 kanjiskip 就用设定值，否则回到 clreq 默认
+        \tl_if_empty:cTF { l__luatexcn_ltj_#1_tl }
+          { \use:c { luatexcn@#1@attr } = -"7FFFFFFF \scan_stop: }
+          { \__luatexcn_ltj_set_skip:nv {#1} { l__luatexcn_ltj_#1_tl } }
+      }
+      { \__luatexcn_ltj_apply_skip:nn {#1} { 0pt } }
+  }
+\cs_generate_variant:Nn \__luatexcn_ltj_set_skip:nn { nv }
 
 \cs_if_exist:NF \ltjsetparameter
   {
@@ -177,6 +213,83 @@
           }
           { 0 }
       }
+  }
+
+% ---- luatexja-fontspec 的字体命令 -----------------------------------------
+% 用 luatexja 写的中文文档常见 \setmainjfont{FandolSong} 等。名字与参数同
+% luatexja-fontspec，交给 luatex-cn 的中文字体命令（\setCJKmainfont 系列）。
+% luatexja 的「明朝 / 哥特」对应中文的衬线（rm）/ 无衬线（sf）字体族。
+\cs_if_exist:NF \setmainjfont
+  {
+    \NewDocumentCommand \setmainjfont { O{} m O{} } { \setCJKmainfont [#1,#3] {#2} }
+    \NewDocumentCommand \setsansjfont { O{} m O{} } { \setCJKsansfont [#1,#3] {#2} }
+    \NewDocumentCommand \setmonojfont { O{} m O{} } { \setCJKmonofont [#1,#3] {#2} }
+    \NewDocumentCommand \jfontspec { O{} m O{} } { \CJKfontspec [#1,#3] {#2} }
+    \NewDocumentCommand \newjfontfamily { m O{} m O{} }
+      { \newCJKfontfamily #1 [#2,#4] {#3} }
+    \NewDocumentCommand \newjfontface { m O{} m O{} }
+      { \newCJKfontfamily #1 [ BoldFont = {} , ItalicFont = {} , #2 , #4 ] {#3} }
+    % renew / set / provide：先取消定义再新建（provide 已有时不动）
+    \NewDocumentCommand \renewjfontfamily { m O{} m O{} }
+      { \cs_undefine:N #1 \newCJKfontfamily #1 [#2,#4] {#3} }
+    \NewDocumentCommand \setjfontfamily { m O{} m O{} }
+      { \cs_undefine:N #1 \newCJKfontfamily #1 [#2,#4] {#3} }
+    \NewDocumentCommand \providejfontfamily { m O{} m O{} }
+      { \cs_if_exist:NF #1 { \newCJKfontfamily #1 [#2,#4] {#3} } }
+    \NewDocumentCommand \defaultjfontfeatures { t+ o m }
+      { \IfNoValueT {#2} { \defaultCJKfontfeatures {#3} } }
+    \NewDocumentCommand \addjfontfeatures { m } { \addCJKfontfeatures {#1} }
+    \NewDocumentCommand \addjfontfeature { m } { \addCJKfontfeatures {#1} }
+  }
+\cs_if_exist:NF \mcfamily
+  {
+    \NewDocumentCommand \mcfamily { } { \CJKfamily { \CJKrmdefault } }
+    \NewDocumentCommand \gtfamily { } { \CJKfamily { \CJKsfdefault } }
+  }
+
+% luatexja-fontspec 的字体选项：AltFont（分区备用字体）落到 luatex-cn 的
+% 备用字体；YokoFeatures（横排特性）直接并入；只管日文度量 / 竖排的 JFM、
+% JFMVar、TateFeatures、TateFont、NoEmbed 忽略。
+\tl_new:N \l__luatexcn_ltj_altrange_tl
+\tl_new:N \l__luatexcn_ltj_altfont_tl
+\clist_new:N \l__luatexcn_ltj_altrest_clist
+\keys_define:nn { luatexcn / ltjaltfont }
+  {
+    Range .tl_set:N = \l__luatexcn_ltj_altrange_tl ,
+    Font  .tl_set:N = \l__luatexcn_ltj_altfont_tl ,
+  }
+% AltFont 的一项：{ Range = {区间}, Font = 字体, 其余为该字体的特性 }。
+% 区间写法 "4E00-"9FFF（luatexja）换成 luatex-cn 的 "4E00->"9FFF
+\cs_new_protected:Npn \__luatexcn_ltj_altfont_item:n #1
+  {
+    \tl_clear:N \l__luatexcn_ltj_altrange_tl
+    \tl_clear:N \l__luatexcn_ltj_altfont_tl
+    \keys_set_known:nnN { luatexcn / ltjaltfont } {#1} \l__luatexcn_ltj_altrest_clist
+    \tl_replace_all:Nnn \l__luatexcn_ltj_altrange_tl { -> } { - }
+    \tl_replace_all:Nnn \l__luatexcn_ltj_altrange_tl { - } { -> }
+    \tl_if_blank:VF \l__luatexcn_ltj_altrange_tl
+      {
+        \use:e
+          {
+            \exp_not:N \__luatexcn_cjk_alt_item:w
+              { \exp_not:V \l__luatexcn_ltj_altrange_tl }
+              { \exp_not:V \l__luatexcn_ltj_altfont_tl }
+              { \exp_not:V \l__luatexcn_ltj_altrest_clist }
+              \exp_not:N \q_stop
+          }
+      }
+  }
+\keys_define:nn { luatexcn / cjkalt }
+  {
+    AltFont .code:n =
+      { \clist_map_inline:nn {#1} { \__luatexcn_ltj_altfont_item:n {##1} } } ,
+    YokoFeatures .code:n =
+      { \clist_put_right:Nn \l__luatexcn_cjk_extrafeat_clist {#1} } ,
+    JFM .code:n = { } ,
+    JFMVar .code:n = { } ,
+    TateFeatures .code:n = { } ,
+    TateFont .code:n = { } ,
+    NoEmbed .code:n = { } ,
   }
 
 % ---- xeCJK 的 \xeCJKsetup ---------------------------------------------------

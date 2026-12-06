@@ -87,7 +87,11 @@
     \tl_set:Nn \l__luatexcn_cjk_curfont_tl {#3}
     \clist_clear:N \l__luatexcn_cjk_charrange_clist
     \tl_clear:N \l__luatexcn_cjk_newalt_tl
+    \clist_clear:N \l__luatexcn_cjk_extrafeat_clist
     \keys_set_known:nnN { luatexcn / cjkalt } {#2} \l__luatexcn_cjk_rest_clist
+    % 选项键交回来的特性（如 luatexja 的 YokoFeatures）并入
+    \clist_concat:NNN \l__luatexcn_cjk_rest_clist
+      \l__luatexcn_cjk_rest_clist \l__luatexcn_cjk_extrafeat_clist
     \clist_if_empty:NTF \l__luatexcn_cjk_charrange_clist
       {
         \exp_args:NnV \__luatexcn_cjk_define_main:nnn {#1}
@@ -128,6 +132,7 @@
 \tl_new:N \l__luatexcn_cjk_curfont_tl
 \clist_new:N \l__luatexcn_cjk_charrange_clist
 \clist_new:N \l__luatexcn_cjk_rest_clist
+\clist_new:N \l__luatexcn_cjk_extrafeat_clist
 \tl_new:N \l__luatexcn_cjk_newalt_tl
 \tl_new:N \l__luatexcn_cjk_ranges_tl
 \tl_new:N \l__luatexcn_cjk_altspec_tl

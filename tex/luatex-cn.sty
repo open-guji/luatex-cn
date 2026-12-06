@@ -59,6 +59,7 @@
 % 载入，而是把 ctex 的文件换成替身：ctexart / ctexrep / ctexbook / ctexbeamer
 % 文档类换成「标准类 + luatex-cn[heading]」，ctex.sty 换成 luatex-cn。
 % 于是现有 ctex 文档（含在类文件里载入 ctex 的论文模板）加这一行即可。
+% luatexja / luatexja-fontspec / luatexja-preset 同样换成替身（scheme=plain）。
 % 这里给的选项会并入替身载入 luatex-cn 时的选项。文档里始终没有载入 ctex
 % 时，到 \begin{document} 前再按这些选项载入本包。
 % ============================================================================
@@ -72,6 +73,12 @@
     \declare@file@substitution { ctexrep.cls } { luatex-cn-ctexrep.cls }
     \declare@file@substitution { ctexbook.cls } { luatex-cn-ctexbook.cls }
     \declare@file@substitution { ctexbeamer.cls } { luatex-cn-ctexbeamer.cls }
+    % luatexja 文档同理：luatexja 系宏包换成替身（scheme=plain 载入 luatex-cn）
+    \declare@file@substitution { luatexja.sty } { luatex-cn-luatexja-shim.sty }
+    \declare@file@substitution { luatexja-fontspec.sty }
+      { luatex-cn-luatexja-fontspec-shim.sty }
+    \declare@file@substitution { luatexja-preset.sty }
+      { luatex-cn-luatexja-preset-shim.sty }
     \hook_gput_code:nnn { begindocument/before } { luatex-cn-preclass }
       {
         \@ifpackageloaded { luatex-cn } { }

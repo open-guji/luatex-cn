@@ -1,0 +1,25 @@
+% Copyright 2026 Open-Guji (https://github.com/open-guji)
+%
+% Licensed under the Apache License, Version 2.0 (the "License");
+% you may not use this file except in compliance with the License.
+% You may obtain a copy of the License at
+%
+%     http://www.apache.org/licenses/LICENSE-2.0
+%
+% Unless required by applicable law or agreed to in writing, software
+% distributed under the License is distributed on an "AS IS" BASIS,
+% WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+% See the License for the specific language governing permissions and
+% limitations under the License.
+%
+%
+% luatex-cn-luatexja-fontspec-shim.sty — luatexja-fontspec.sty 的替身（见 luatex-cn-luatexja-shim.def）。
+
+\NeedsTeXFormat{LaTeX2e}
+\RequirePackage{expl3}
+\ProvidesExplPackage {luatexja-fontspec} {2026/12/06} {0.4.6}
+  {luatex-cn substitute for luatexja-fontspec}
+\RequirePackage { luatexja }
+\file_input:n { luatex-cn-luatexja-shim.def }
+
+\endinput

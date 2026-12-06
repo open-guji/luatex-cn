@@ -58,6 +58,16 @@ clreq 横排管道排中文。luatex-cn 不依赖 ctex.sty（也就不载入 lua
   字体本身就是中文字体（含「一」）时不换字体。过去横排文档直接
   `\setmainfont{某中文字体}`，这样排出的结果不变。
 
+### 汉字之间的空格（space）
+
+- 源码里两个中文字符之间的空格（多是源码换行）默认丢掉，与 ctex 在 XeLaTeX 下
+  （xeCJK）和 luatexja 的行为一致；中文与西文之间的空格保留，作西文词距。
+- `space` / `space=true`、`\ctexset{space=true}` 保留空格；`space=auto`（默认）
+  和 `space=false` 丢掉。对应横排原生选项 `\horiSetup{cjk-space=keep|remove}`
+  （中文名 `汉字间空格=保留|删除`）。
+- 只删字体空格（interword glue），`\hspace`、`~` 等显式间距不动。
+- `test/ctex_option_test.py` 逐项断言 ctex 选项的版面效果。
+
 ## 测试：ctex 自己的测试集
 
 ```bash
@@ -112,6 +122,6 @@ C0 + C1 完成时（ctex-kit `a296047e27`）：**能编译 150 / 184**，另有 
 |---|---|
 | AlternateFont / `declarecharrange` / `\ctexset{fontset=}` | C2 余项 |
 | `zihao`、`\zihao`、`linespread`、`\ziju`、`\ccwd` 实测 | C3 |
-| `punct`、`space`、`CJKecglue` | C5 |
+| `punct`、`CJKecglue` | C5 |
 | thuthesis、pkuthss、elegantbook 等内部载入 ctex 的模板 | C5 |
 | luatexja 用户命令 | C6 |

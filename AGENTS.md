@@ -242,6 +242,14 @@ python3 test/ctex_compat_test.py heading names --keep   # 只跑部分用例并�
 python3 test/cjkfont_test.py
 ```
 
+### ctex 选项测试（ctex Option Test）
+```bash
+# 不依赖基线图像的自校验：ctex 兼容层已实现的每个选项 / \ctexset 键编一份小文档，
+# 用 pdftotext -bbox 或日志度量断言效果（space：汉字间源码空格默认丢掉，
+# space=true / cjk-space=keep 保留，中西文之间的空格始终保留）。
+python3 test/ctex_option_test.py
+```
+
 ### clreq 断言测试（横排规范符合性）
 ```bash
 # 解析横排 PDF 内容流（字形 x 坐标 + advance），对 clreq 条款做度量断言：

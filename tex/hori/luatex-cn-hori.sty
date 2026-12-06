@@ -62,6 +62,7 @@
 \tl_new:N \l__luatexcn_hori_lastline_tl
 \tl_new:N \l__luatexcn_hori_adjacentpunct_tl
 \tl_new:N \l__luatexcn_hori_linestartbracket_tl
+\tl_new:N \l__luatexcn_hori_cjkspace_tl
 \int_new:N \l__luatexcn_hori_widowpenalty_int
 \int_new:N \l__luatexcn_hori_clubpenalty_int
 \fp_new:N \l__luatexcn_hori_rubysize_fp
@@ -124,6 +125,12 @@
       { \tl_set:Nn \l__luatexcn_hori_linestartbracket_tl { #1 } },
     line-start-bracket .initial:n = { trim },
 
+    % 汉字之间的源码空格（多由源码换行产生）：remove = 丢掉（同 ctex/xeCJK、
+    % luatexja），keep = 照排。中西文之间的空格不受影响。
+    cjk-space .choices:nn = { remove , keep }
+      { \tl_set:Nn \l__luatexcn_hori_cjkspace_tl { #1 } },
+    cjk-space .initial:n = { remove },
+
     % H1: 引号体例转换 (clreq: 简体横排弯引号先双后单 / 台湾传统引号
     % 先单后双). 默认 keep 不改动来稿用字；auto 按 style 选择；
     % curly/corner 显式指定目标体例（嵌套深度经一一映射保持）。
@@ -172,6 +179,7 @@
           last_line = '\l__luatexcn_hori_lastline_tl',
           adjacent_punct = '\l__luatexcn_hori_adjacentpunct_tl',
           line_start_bracket = '\l__luatexcn_hori_linestartbracket_tl',
+          cjk_space = '\l__luatexcn_hori_cjkspace_tl',
         })
       }
   }
@@ -197,6 +205,8 @@
     行首夹注符号 .meta:n = { line-start-bracket = {#1} },
     行首夾注符號 .meta:n = { line-start-bracket = {#1} },
     引号体例 .meta:n = { quote-style = {#1} },
+    汉字间空格 .meta:n = { cjk-space = {#1} },
+    漢字間空格 .meta:n = { cjk-space = {#1} },
     引號體例 .meta:n = { quote-style = {#1} },
     末行对齐 .meta:n = { last-line = {#1} },
     末行對齊 .meta:n = { last-line = {#1} },
@@ -216,7 +226,7 @@
 \luatexcn_zh_values_enable:nn { luatexcn / hori }
   { style , kinsoku-level , cjk-latin-space , line-adjust , line-end-punct ,
     hanging-punct , adjacent-punct , line-start-bracket , quote-style ,
-    orphan-char , last-line ,
+    orphan-char , last-line , cjk-space ,
     中西间距 , 中西間距 , 行内调整 , 行內調整 , 标点悬挂 , 標點懸掛 , 避免孤字 }
 
 \ProcessKeysOptions { luatexcn / hori }

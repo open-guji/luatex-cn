@@ -163,6 +163,11 @@ jobs:
         # 字母数字数学用西文字体，字体族跟随 \rmfamily/\bfseries 等（ctex 兼容 C2）
         run: python3 test/cjkfont_test.py
 
+      - name: Run ctex option tests
+        # 不依赖基线图像的自校验：ctex 兼容层每个已实现的选项 / \ctexset 键
+        # 真正改变了版面（如 space：汉字间源码空格丢掉或保留）
+        run: python3 test/ctex_option_test.py
+
       - name: Run clreq assertion tests
         # 规范符合性度量断言（像素回归的盲区）：解析 PDF 内容流，
         # 断言中西间距区间、禁则、符号分离、两字宽标点等 clreq 条款

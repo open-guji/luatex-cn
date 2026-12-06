@@ -436,6 +436,67 @@
     頁碼 .meta:n = { page-number = {#1} },
   }
 
+% Typeset middle-section text (tl var #1) into \g__luatexcn_banxin_middle_box
+% with the TextBox pipeline; sizes come from _G.content (call after content sync).
+\tl_new:N \l__luatexcn_banxin_chapter_title_tl
+\cs_new_protected:Nn \__luatexcn_banxin_typeset_middle:N
+  {
+    % Height = middle available height (middle region - yuwei - top_margin)
+    \tl_set:Ne \l_tmpa_tl
+      {
+        \lua_now:e
+          {
+            local~layout~=~require("banxin.luatex-cn-banxin-layout")
+            local~c~=~_G.content~or~{}
+            local~upper_yw~=~token.get_macro("l__luatexcn_banxin_upper_yuwei_bool")
+            local~lower_yw~=~token.get_macro("l__luatexcn_banxin_lower_yuwei_bool")
+            local~top_margin_str~=~token.get_macro("l__luatexcn_banxin_middle_section_top_margin_tl")
+            local~constants~=~require("core.luatex-cn-constants")
+            local~top_margin~=~constants.resolve_dimen(top_margin_str,~655360)~or~0
+            local~h~=~layout.calc_middle_available_height({
+              content_height~=~c.content_height~or~0,
+              middle_ratio~=~tonumber(token.get_macro("l__luatexcn_banxin_middle_ratio_tl"))~or~0.56,
+              banxin_width~=~c.banxin_width~or~655360,
+              upper_yuwei~=~(upper_yw~==~"\\iftrue"),
+              lower_yuwei~=~(lower_yw~==~"\\iftrue"),
+              top_margin~=~top_margin,
+            })
+            tex.print(tostring(h)~..~"sp")
+          }
+      }
+    \tl_set:Ne \l_tmpb_tl
+      {
+        \lua_now:e
+          {
+            local~c~=~_G.content~or~{}
+            tex.print(tostring(c.banxin_width~or~655360)~..~"sp")
+          }
+      }
+    \tl_set:Nn \l__luatexcn_banxin_tb_opts_tl
+      {
+        height = \l_tmpa_tl ,
+        grid-width = \l_tmpb_tl ,
+        border = false
+      }
+    \tl_if_empty:NF \l__luatexcn_banxin_middle_section_font_size_tl
+      {
+        \tl_put_right:Ne \l__luatexcn_banxin_tb_opts_tl
+          { ,~ font-size = \l__luatexcn_banxin_middle_section_font_size_tl }
+      }
+    \tl_if_empty:NF \l__luatexcn_banxin_middle_section_grid_height_tl
+      {
+        \tl_put_right:Ne \l__luatexcn_banxin_tb_opts_tl
+          { ,~ grid-height = \l__luatexcn_banxin_middle_section_grid_height_tl }
+      }
+    \vbox_gset:Nn \g__luatexcn_banxin_middle_box
+      {
+        \__luatexcn_banxin_typeset_content:NnN
+          #1
+          { \l__luatexcn_banxin_tb_opts_tl }
+          #1
+      }
+  }
+
 % ============================================================================
 % Pre-render upper section as box (called from \end{BodyText})
 % ============================================================================
@@ -519,66 +580,30 @@
             \box_gclear:N \g__luatexcn_banxin_middle_box
           }
           {
-            % Height = middle available height (middle region - yuwei - top_margin)
-            \tl_set:Ne \l_tmpa_tl
-              {
-                \lua_now:e
-                  {
-                    local~layout~=~require("banxin.luatex-cn-banxin-layout")
-                    local~c~=~_G.content~or~{}
-                    local~upper_yw~=~token.get_macro("l__luatexcn_banxin_upper_yuwei_bool")
-                    local~lower_yw~=~token.get_macro("l__luatexcn_banxin_lower_yuwei_bool")
-                    local~top_margin_str~=~token.get_macro("l__luatexcn_banxin_middle_section_top_margin_tl")
-                    local~constants~=~require("core.luatex-cn-constants")
-                    local~top_margin~=~constants.resolve_dimen(top_margin_str,~655360)~or~0
-                    local~h~=~layout.calc_middle_available_height({
-                      content_height~=~c.content_height~or~0,
-                      middle_ratio~=~tonumber(token.get_macro("l__luatexcn_banxin_middle_ratio_tl"))~or~0.56,
-                      banxin_width~=~c.banxin_width~or~655360,
-                      upper_yuwei~=~(upper_yw~==~"\\iftrue"),
-                      lower_yuwei~=~(lower_yw~==~"\\iftrue"),
-                      top_margin~=~top_margin,
-                    })
-                    tex.print(tostring(h)~..~"sp")
-                  }
-              }
-            \tl_set:Ne \l_tmpb_tl
-              {
-                \lua_now:e
-                  {
-                    local~c~=~_G.content~or~{}
-                    tex.print(tostring(c.banxin_width~or~655360)~..~"sp")
-                  }
-              }
-            \tl_set:Nn \l__luatexcn_banxin_tb_opts_tl
-              {
-                height = \l_tmpa_tl ,
-                grid-width = \l_tmpb_tl ,
-                border = false
-              }
-            \tl_if_empty:NF \l__luatexcn_banxin_middle_section_font_size_tl
-              {
-                \tl_put_right:Ne \l__luatexcn_banxin_tb_opts_tl
-                  { ,~ font-size = \l__luatexcn_banxin_middle_section_font_size_tl }
-              }
-            \tl_if_empty:NF \l__luatexcn_banxin_middle_section_grid_height_tl
-              {
-                \tl_put_right:Ne \l__luatexcn_banxin_tb_opts_tl
-                  { ,~ grid-height = \l__luatexcn_banxin_middle_section_grid_height_tl }
-              }
-            \vbox_gset:Nn \g__luatexcn_banxin_middle_box
-              {
-                \__luatexcn_banxin_typeset_content:NnN
-                  \l__luatexcn_banxin_middle_section_text_tl
-                  { \l__luatexcn_banxin_tb_opts_tl }
-                  \l__luatexcn_banxin_middle_section_text_tl
-              }
+            \__luatexcn_banxin_typeset_middle:N \l__luatexcn_banxin_middle_section_text_tl
             \lua_now:e {
               _G.banxin~=~_G.banxin~or~{}
               _G.banxin.store_middle_section_box(
                 \int_value:w \g__luatexcn_banxin_middle_box
               )
             }
+          }
+        % --- Middle section of each \chapter / \章节标记 title (pre-rendered the same way,
+        %     so a title changed mid-body keeps markup such as \夹注) ---
+        \lua_now:e { require('banxin.luatex-cn-banxin-main').clear_middle_title_boxes() }
+        \int_step_inline:nn
+          { \lua_now:e { tex.print(require('banxin.luatex-cn-banxin-main').chapter_title_count()) } }
+          {
+            \lua_now:e { require('banxin.luatex-cn-banxin-main').load_chapter_title(##1) }
+            \tl_if_empty:NF \l__luatexcn_banxin_chapter_title_tl
+              {
+                \__luatexcn_banxin_typeset_middle:N \l__luatexcn_banxin_chapter_title_tl
+                \lua_now:e
+                  {
+                    require('banxin.luatex-cn-banxin-main').store_middle_title_box(
+                      ##1 , \int_value:w \g__luatexcn_banxin_middle_box )
+                  }
+              }
           }
         % --- Lower section pre-render ---
         \tl_if_empty:NTF \l__luatexcn_banxin_lower_section_text_tl

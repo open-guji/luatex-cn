@@ -17,8 +17,11 @@
 
 \NeedsTeXFormat{LaTeX2e}
 \RequirePackage{expl3}
-\ProvidesExplPackage {luatexja-fontspec} {2026/12/06} {0.4.6}
+\ProvidesExplPackage {luatex-cn-luatexja-fontspec-shim} {2026/12/06} {0.4.6}
   {luatex-cn substitute for luatexja-fontspec}
+% 以替身的文件名登记（否则 LaTeX 警告包名与文件名不符），再记一份 luatexja-fontspec，
+% \@ifpackageloaded{luatexja-fontspec} 照常为真
+\cs_gset_eq:cc { ver@luatexja-fontspec.sty } { ver@luatex-cn-luatexja-fontspec-shim.sty }
 \RequirePackage { luatexja }
 \file_input:n { luatex-cn-luatexja-shim.def }
 

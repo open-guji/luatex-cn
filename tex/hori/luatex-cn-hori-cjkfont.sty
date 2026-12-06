@@ -381,6 +381,7 @@
   {
     \group_begin:
       \exp_args:NV \fontfamily \l__luatexcn_cjk_nfss_tl
+      \__luatexcn_cjk_fallback_shape:
       \selectfont
       \tl_gset:Ne \g_tmpa_tl { \int_eval:n { \fontid \font } }
     \group_end:
@@ -388,6 +389,42 @@
     \tl_set_eq:NN \l__luatexcn_cjk_id_tl \g_tmpa_tl
   }
 \cs_generate_variant:Nn \prop_get:NnNF { NV }
+
+% 中文字体族缺当前形状时（黑体没有斜体、宋体没有小型大写……）不惊动 NFSS：
+% 同 xeCJK，不发「Font shape … undefined」警告，按 sl → it → n、
+% 再到 m/n 的顺序就近取一个已有的形状。
+\cs_new_protected:Npn \__luatexcn_cjk_fallback_shape:
+  {
+    \__luatexcn_cjk_if_shape:nnF { \f@series } { \f@shape }
+      {
+        % bx、sb、eb 这类系列没声明过：粗的归到 b，其余归到 m
+        \__luatexcn_cjk_if_shape:nnF { \f@series } { n }
+          {
+            \bool_lazy_and:nnTF
+              { \str_if_eq_p:ee { \exp_args:Ne \str_head:n { \f@series } } { b } }
+              { \__luatexcn_cjk_if_shape_p:nn { b } { n } }
+              { \fontseries { b } }
+              { \fontseries { m } }
+          }
+        \__luatexcn_cjk_if_shape:nnF { \f@series } { \f@shape }
+          {
+            \bool_lazy_and:nnTF
+              { \str_if_eq_p:ee { \f@shape } { sl } }
+              { \__luatexcn_cjk_if_shape_p:nn { \f@series } { it } }
+              { \fontshape { it } }
+              {
+                \__luatexcn_cjk_if_shape:nnTF { \f@series } { n }
+                  { \fontshape { n } }
+                  { \fontseries { m } \fontshape { n } }
+              }
+          }
+      }
+  }
+\prg_new_conditional:Npnn \__luatexcn_cjk_if_shape:nn #1#2 { p , TF , F }
+  {
+    \cs_if_exist:cTF { \f@encoding / \l__luatexcn_cjk_nfss_tl / #1 / #2 }
+      { \prg_return_true: } { \prg_return_false: }
+  }
 
 \hook_gput_code:nnn { selectfont } { luatexcn-cjkfont } { \__luatexcn_cjk_update: }
 
@@ -489,5 +526,22 @@
     \exp_args:NV \CJKfamily \l_tmpb_tl
   }
 \NewCommandCopy \addCJKfontfeature \addCJKfontfeatures
+
+% ============================================================================
+% ctex / xeCJK 的 expl3 层接口：模板按引擎直接调用（fduthesis、easybook 在
+% LuaTeX 下调 \ctex_ltj_set_family:nnn / \ctex_ltj_switch_family:n，XeTeX 下调
+% \xeCJK_set_family:nnn / \xeCJK_switch_family:n）。参数顺序与本包相同：
+% {族名}{选项}{字体}。
+% ============================================================================
+\clist_map_inline:nn { ctex_ltj , xeCJK }
+  {
+    \cs_if_exist:cF { #1_set_family:nnn }
+      {
+        \cs_gset_eq:cN { #1_set_family:nnn } \luatexcn_cjk_define_family:nnn
+        \cs_gset_protected:cpn { #1_switch_family:n } ##1 { \CJKfamily {##1} }
+        \cs_generate_variant:cn { #1_set_family:nnn } { nne , e , x }
+        \cs_generate_variant:cn { #1_switch_family:n } { e , x }
+      }
+  }
 
 \endinput

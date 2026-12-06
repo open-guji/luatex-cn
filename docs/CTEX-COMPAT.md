@@ -199,6 +199,14 @@ CI 里只报告、不失败；达到里程碑后用 `--min-pass N` 防倒退。
 
 ## 进度
 
+真实文档对照（`test/ctex_realdoc_test.py`）：lshort-zh-cn、ustcthesis、fduthesis
+加一行后与 ctex + XeLaTeX 一样 0 错误、0 缺字、页数相同，只在 luatex-cn 出现的警告
+为 0。为此补上：ctex 的 `\CTEX@todayold`；模板直接调用的
+`\ctex_ltj_set_family:nnn` / `\ctex_ltj_switch_family:n`（及 xeCJK 同名接口）；
+`\ltjdefcharrange` 追加字符并立即生效（ustcthesis 的带圈数字用中文字体）；
+kanjiskip / xkanjiskip 支持 fil 级无限伸缩；中文字体缺斜体等形状时不再警告；
+全角点号与结束夹注符号后的源码空格同 xeCJK 丢掉（「中文， abc」）。
+
 C7（迁移指南、示例）后：改导入行 182 / 182、加一行 185 / 185，日志块全部相同的 58 个
 （空盒子 `\null` 不再挡住中西文边界：`\verb` 前后有了断点与间距）。
 

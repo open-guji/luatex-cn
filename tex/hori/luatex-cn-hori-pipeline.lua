@@ -130,12 +130,15 @@ pipeline.ziju_of = ziju_of
 -- 属性里只存序号；没设置时用 clreq 默认（spacing.boundary）。
 local skip_specs = {}
 local skip_index = {}
-function pipeline.register_skip(w, st, sh)
-    local key = w .. "/" .. st .. "/" .. sh
+-- sto / sho：伸缩的无限阶（fil=1、fill=2、filll=3），缺省 0
+function pipeline.register_skip(w, st, sh, sto, sho)
+    sto, sho = sto or 0, sho or 0
+    local key = w .. "/" .. st .. "/" .. sh .. "/" .. sto .. "/" .. sho
     local i = skip_index[key]
     if not i then
         i = #skip_specs + 1
-        skip_specs[i] = { width = w, stretch = st, shrink = sh }
+        skip_specs[i] = { width = w, stretch = st, shrink = sh,
+                          stretch_order = sto, shrink_order = sho }
         skip_index[key] = i
     end
     return i
@@ -263,12 +266,21 @@ pipeline.apply_ink_anchor = apply_ink_anchor
 -- 汉字之间的源码空格（多为源码换行）：中文排版里没有词间空格，ctex/xeCJK
 -- 与 luatexja 都把它丢掉。只删「两侧紧挨着中文字形」的空格 glue；中西文
 -- 之间的空格保留（作西文词距，见下方 western_word）。
+-- 全角点号与结束夹注符号（，。；）」』” 等）自带一侧空白，其后的源码空格
+-- 同样丢掉，后面接什么都一样（西文、公式、盒子）：「中文， abc」排成
+-- 「中文，abc」，同 xeCJK。开始夹注符号前、西文后的空格（abc （中））保留。
+local function ends_with_blank(c)
+    if not cjkfont.is_cjk(c) then return false end
+    return punct_table.is_point(c) or punct_table.class_of(c) == "close"
+end
+
 local function is_removable_cjk_space(g, prev_glyph)
     if opts.cjk_space ~= "remove" or not prev_glyph then return false end
     if not SPACE_SUBTYPES[D.getsubtype(g)] then return false end
+    local a = D.getfield(prev_glyph, "char")
+    if a and ends_with_blank(a) then return true end
     local nxt = D.getnext(g)
     if not nxt or D.getid(nxt) ~= GLYPH then return false end
-    local a = D.getfield(prev_glyph, "char")
     local c = D.getfield(nxt, "char")
     return a and c and cjkfont.is_cjk(a) and cjkfont.is_cjk(c) or false
 end
@@ -331,6 +343,12 @@ function pipeline.process(head_d)
                             D.setfield(g, "width", spec.width)
                             D.setfield(g, "stretch", spec.stretch)
                             D.setfield(g, "shrink", spec.shrink)
+                            if (spec.stretch_order or 0) > 0 then
+                                D.setfield(g, "stretch_order", spec.stretch_order)
+                            end
+                            if (spec.shrink_order or 0) > 0 then
+                                D.setfield(g, "shrink_order", spec.shrink_order)
+                            end
                         end
                         if both_cjk then
                             local z = ziju_of(prev_glyph)
@@ -361,12 +379,19 @@ function pipeline.process(head_d)
             -- 「八\verb|x|」处没有中西间距。保留 prev_glyph，同 kern。
         elseif id == GLUE and not blocked and prev_node == prev_glyph
             and is_removable_cjk_space(curr, prev_glyph) then
-            -- 删去后两字直接相邻，下一轮按普通汉字边界处理
             local nxt = D.getnext(curr)
-            D.setlink(prev_node, nxt)
-            D.flush_node(curr)
-            curr = nxt
-            goto continue
+            if nxt and D.getid(nxt) == GLYPH then
+                -- 删去后两字直接相邻，下一轮按普通边界处理（断点与挤压）
+                D.setlink(prev_node, nxt)
+                D.flush_node(curr)
+                curr = nxt
+                goto continue
+            end
+            -- 后面是公式、盒子等：留一个零宽 glue 作断点
+            D.setfield(curr, "width", 0)
+            D.setfield(curr, "stretch", 0)
+            D.setfield(curr, "shrink", 0)
+            blocked = true
         elseif id == GLUE or id == PENALTY then
             -- The boundary already has spacing/break semantics; skip it.
             -- Word spaces (from source blanks) get the western_word class so

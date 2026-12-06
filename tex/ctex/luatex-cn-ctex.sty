@@ -351,11 +351,13 @@
   }
 
 \cs_new_eq:NN \__luatexcn_ctex_today_old: \today
+% ctex 的同名内部宏：文档或模板会写 {\CTEX@todayold} 取英文日期（lshort-zh-cn）
+\cs_set_eq:NN \CTEX@todayold \today
 \keys_define:nn { ctex }
   {
     today .choice: ,
     today / old .code:n =
-      { \cs_set_eq:NN \today \__luatexcn_ctex_today_old: } ,
+      { \cs_set_eq:NN \today \CTEX@todayold } ,
     today / small .code:n =
       {
         \cs_set_eq:NN \today \zhtoday

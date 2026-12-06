@@ -17,8 +17,11 @@
 
 \NeedsTeXFormat{LaTeX2e}
 \RequirePackage{expl3}
-\ProvidesExplPackage {luatexja} {2026/12/06} {0.4.6}
+\ProvidesExplPackage {luatex-cn-luatexja-shim} {2026/12/06} {0.4.6}
   {luatex-cn substitute for luatexja}
+% 以替身的文件名登记（否则 LaTeX 警告包名与文件名不符），再记一份 luatexja，
+% \@ifpackageloaded{luatexja} 照常为真
+\cs_gset_eq:cc { ver@luatexja.sty } { ver@luatex-cn-luatexja-shim.sty }
 % 标记：luatex-cn-hori 见到它就知道这里的 luatexja 是替身
 \tl_gclear_new:N \g_luatexcn_luatexja_shim_tl
 \file_input:n { luatex-cn-luatexja-shim.def }

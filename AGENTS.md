@@ -246,7 +246,8 @@ python3 test/cjkfont_test.py
 ```bash
 # 不依赖基线图像的自校验：ctex 兼容层已实现的每个选项 / \ctexset 键编一份小文档，
 # 用 pdftotext -bbox 或日志度量断言效果（space：汉字间源码空格默认丢掉，
-# space=true / cjk-space=keep 保留，中西文之间的空格始终保留）。
+# space=true / cjk-space=keep 保留，中西文之间的空格始终保留；zihao / linespread
+# 的各级字号与行距、\zihao 号数、\ziju 字距，数值对照 ctex）。
 python3 test/ctex_option_test.py
 ```
 

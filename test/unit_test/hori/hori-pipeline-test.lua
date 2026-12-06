@@ -158,6 +158,19 @@ test_utils.run_test("cjk space: non-space glue (\\hspace) kept", function()
     test_utils.assert_eq(seq[2].width, 200000)
 end)
 
+-- 字距（ctex \\ziju）：属性值加到汉字间 glue 上
+test_utils.run_test("ziju: attribute width added between hanzi only", function()
+    luatexbase.attributes["luatexcn@ziju@attr"] = 9901
+    local a, b, l = glyph(0x4E00), glyph(0x4E8C), glyph(0x61)
+    node.direct.set_attribute(a, 9901, 300000)
+    node.direct.set_attribute(b, 9901, 300000)
+    local seq = run({ a, b, l })  -- 一二a
+    test_utils.assert_eq(seq[2].id, GLUE)
+    test_utils.assert_eq(seq[2].width, 300000)          -- 一|二
+    test_utils.assert_eq(seq[4].width, math.floor(0.25 * EM + 0.5))  -- 二|a 不加
+    luatexbase.attributes["luatexcn@ziju@attr"] = nil
+end)
+
 test_utils.run_test("word space: stretch clamped so the gap stays <= 1/2 em", function()
     local w = math.floor(0.33 * EM)
     local seq = run({ glyph(0x61), word_space(w, math.floor(0.5 * EM), 0), glyph(0x62) })

@@ -8,8 +8,9 @@
 \usepackage{fontspec}
 \setmainfont{TW-Kai}
 % 经统一入口加载并透传选项（等价于同选项的 luatex-cn-hori——
-% 本用例兼作选项透传的回归守卫）
-\usepackage[style=taiwan, quote-style=auto]{luatex-cn}
+% 本用例兼作选项透传的回归守卫）。入口按 ctex 的中文方案默认 1.3 倍行距，
+% linespread=1 关掉它，基线才能与直接加载 hori 一致
+\usepackage[style=taiwan, quote-style=auto, linespread=1]{luatex-cn}
 \pagestyle{empty}
 \begin{document}
 

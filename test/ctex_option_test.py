@@ -8,6 +8,10 @@ ctex 自己的测试集（test/ctex_compat_test.py）只能看「能不能编译
 覆盖：
 1. space：汉字之间的源码空格（源码换行）默认丢掉，中西文之间的空格保留；
    space / space=true / \\ctexset{space=true} / \\horiSetup{cjk-space=keep} 保留。
+2. zihao / linespread（C3）：中文方案默认五号、1.3 倍行距；文档类给了字号
+   （12pt）就不按号数重排；zihao=-4、linespread=1.5、scheme=plain；\\zihao{n}
+   的字号与基线距；未定义号数报错。数值与 ctex 相同（word 字号体系）。
+3. \\ziju（C3）：汉字间距 = 倍数 × 字号，随字号变化，出组恢复。
 
 需要 Fandol 字体（TeX Live 的 fandol 包）。
 
@@ -37,6 +41,20 @@ English words 和 English 混排。
 
 def doc(preamble, body=SPACE_BODY):
     return "\\documentclass{article}\n" + preamble + "\n" + body
+
+
+def run_lualatex(src, workdir, name):
+    tex = os.path.join(workdir, name + ".tex")
+    with open(tex, "w", encoding="utf-8") as f:
+        f.write(src)
+    env = dict(os.environ)
+    env["OSFONTDIR"] = FONTS_DIR + os.pathsep + env.get("OSFONTDIR", "")
+    env["TEXINPUTS"] = TEX_DIR + "//" + os.pathsep + env.get("TEXINPUTS", "")
+    env["LUAINPUTS"] = TEX_DIR + "//" + os.pathsep + env.get("LUAINPUTS", "")
+    return subprocess.run(
+        ["lualatex", "-interaction=nonstopmode", name + ".tex"],
+        cwd=workdir, env=env, capture_output=True, timeout=300,
+    )
 
 
 def compile_text(src, workdir, name):
@@ -101,10 +119,141 @@ def check_space(workdir):
     return fails
 
 
+SIZE_BODY = r"""
+\begin{document}
+\makeatletter
+\typeout{VAL normal=\f@size}
+\typeout{VAL spread=\baselinestretch}
+{\small\typeout{VAL small=\f@size}}
+{\footnotesize\typeout{VAL footnote=\f@size}}
+{\Huge\typeout{VAL Huge=\f@size}}
+{\zihao{-4}\typeout{VAL zihao-4=\f@size/\f@baselineskip}}
+{\zihao{0}\typeout{VAL zihao0=\f@size/\f@baselineskip}}
+{\zihao{-0}\typeout{VAL zihao-0=\f@size/\f@baselineskip}}
+文字
+\end{document}
+"""
+
+# 期望值取自 ctex（word 字号体系，bp 换算成 pt）
+SIZE_CASES = [
+    ("默认：五号、1.3 倍行距", "", r"\usepackage{luatex-cn}",
+     {"normal": "10.53937", "small": "9.03374", "footnote": "7.52812",
+      "Huge": "26.09749", "spread": "1.3"}),
+    ("文档类 12pt：不按号数重排", "12pt", r"\usepackage{luatex-cn}",
+     {"normal": "12", "small": "10.95", "spread": "1.3"}),
+    ("zihao=-4", "", r"\usepackage[zihao=-4]{luatex-cn}",
+     {"normal": "12.045", "small": "10.53937", "footnote": "9.03374",
+      "Huge": "26.09749"}),
+    ("zihao=false", "", r"\usepackage[zihao=false]{luatex-cn}",
+     {"normal": "10", "spread": "1.3"}),
+    ("linespread=1.5", "", r"\usepackage[linespread=1.5]{luatex-cn}",
+     {"spread": "1.5"}),
+    ("scheme=plain：不动字号与行距", "", r"\usepackage[scheme=plain]{luatex-cn}",
+     {"normal": "10", "spread": ""}),  # 未调用 \\linespread：\\baselinestretch 保持 LaTeX 初值
+    ("heading（经 ctexheading 的方案文件）", "", r"\usepackage[heading]{luatex-cn}",
+     {"normal": "10.53937", "spread": "1.3"}),
+    ("\\zihao", "", r"\usepackage{luatex-cn}",
+     {"zihao-4": "12.045/14.454pt", "zihao0": "42.15749/50.58899pt",
+      "zihao-0": "36.135/43.362pt"}),
+]
+
+
+def log_values(log):
+    vals = {}
+    for m in re.finditer(r"^VAL (\S+?)=(.*)$", log, re.M):
+        vals[m.group(1)] = m.group(2).strip()
+    return vals
+
+
+def check_size(workdir):
+    fails = 0
+    print("zihao / linespread / \\zihao：字号与行距")
+    for i, (desc, cls, pre, want) in enumerate(SIZE_CASES):
+        src = f"\\documentclass[{cls}]{{article}}\n{pre}\n{SIZE_BODY}"
+        r = run_lualatex(src, workdir, f"size{i}")
+        log = r.stdout.decode("utf-8", "replace")
+        vals = log_values(log)
+        err = re.search(r"^! .*$", log, re.M)
+        bad = {k: vals.get(k) for k, v in want.items() if vals.get(k) != v}
+        ok = not bad and not err
+        if err:
+            shown = err.group(0)
+        elif bad:
+            shown = "；".join(f"{k} 得 {g}，应为 {want[k]}" for k, g in bad.items())
+        else:
+            shown = ", ".join(f"{k}={v}" for k, v in want.items())
+        print(f"  [{'OK' if ok else 'FAIL'}]  {desc}：{shown}")
+        fails += not ok
+    # 未定义号数：报错，信息同 ctex
+    r = run_lualatex("\\documentclass{article}\n\\usepackage{luatex-cn}\n"
+                     "\\begin{document}\\zihao{9}字\\end{document}\n",
+                     workdir, "size-bad")
+    log = r.stdout.decode("utf-8", "replace")
+    ok = "Undefined Chinese font size `9'" in log
+    print(f"  [{'OK' if ok else 'FAIL'}]  \\zihao{{9}} 报错：未定义号数")
+    fails += not ok
+    return fails
+
+
+ZIJU_DOC = r"""\documentclass{article}
+\usepackage{luatex-cn}
+\begin{document}
+\noindent 甲乙
+
+\noindent{\ziju{1}丙丁}
+
+\noindent{\ziju{0.5}\Large 戊己}
+
+\noindent 庚辛
+\end{document}
+"""
+
+
+def check_ziju(workdir):
+    """\\ziju：两字左边缘之差 - 字宽 = 字距。"""
+    print("\\ziju：字距")
+    r = run_lualatex(ZIJU_DOC, workdir, "ziju")
+    pdf = os.path.join(workdir, "ziju.pdf")
+    if not os.path.exists(pdf):
+        print("  [FAIL]  编译失败")
+        return 1
+    t = subprocess.run(["pdftotext", "-bbox", pdf, "-"], capture_output=True)
+    boxes = {}
+    for m in re.finditer(r'<word xMin="([\d.]+)"[^>]*xMax="([\d.]+)"[^>]*>([^<]*)</word>',
+                         t.stdout.decode("utf-8", "replace")):
+        x0, x1, w = float(m.group(1)), float(m.group(2)), m.group(3)
+        # 贴在一起的字落在同一个词里，按字均分
+        n = len(w)
+        for k, ch in enumerate(w):
+            boxes[ch] = (x0 + (x1 - x0) * k / n, x0 + (x1 - x0) * (k + 1) / n)
+
+    def gap(a, b):
+        return boxes[b][0] - boxes[a][1] if a in boxes and b in boxes else None
+
+    size = 10.53937 * 72 / 72.27  # 五号，pdftotext 以 bp 计
+    cases = [
+        ("默认无字距", "甲", "乙", 0.0),
+        ("\\ziju{1}：一个字宽", "丙", "丁", size),
+        ("\\ziju{0.5} + \\Large：半个 \\Large 字宽", "戊", "己",
+         0.5 * 15.05624 * 72 / 72.27),
+        ("出组恢复", "庚", "辛", 0.0),
+    ]
+    fails = 0
+    for desc, a, b, want in cases:
+        g = gap(a, b)
+        ok = g is not None and abs(g - want) < 0.3
+        shown = "找不到字" if g is None else f"{g:.2f}bp（应为 {want:.2f}）"
+        print(f"  [{'OK' if ok else 'FAIL'}]  {desc}：{shown}")
+        fails += not ok
+    return fails
+
+
 def main():
     fails = 0
     with tempfile.TemporaryDirectory() as d:
         fails += check_space(d)
+        fails += check_size(d)
+        fails += check_ziju(d)
     print()
     if fails:
         print(f"ctex 选项：{fails} 项失败")

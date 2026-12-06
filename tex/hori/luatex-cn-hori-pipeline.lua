@@ -21,6 +21,7 @@ local adjust_line = require("hori.luatex-cn-hori-adjust-line")
 local linemark = require("hori.luatex-cn-hori-linemark")
 local punct_table = require("shared.luatex-cn-punct-table")
 local punct_anchors = require("shared.luatex-cn-punct-anchors")
+local cjkfont = require("hori.luatex-cn-hori-cjkfont")
 
 local pipeline = {}
 
@@ -51,6 +52,7 @@ local opts = {
     last_line = "left",          -- H5 段末行对齐: left|center|right|justify
     adjacent_punct = "1.5",      -- 连续标点缩减: "1.5"|"1"|"natural"
     line_start_bracket = "trim", -- 行首开始夹注符号: trim|natural
+    cjk_space = "remove",        -- 汉字之间的源码空格: remove|keep（ctex space 选项）
 }
 
 -- Resolved quote conversion target ("curly"/"corner"/nil). clreq 引号体例:
@@ -92,6 +94,7 @@ function pipeline.setup(o)
     if o.last_line ~= nil then opts.last_line = o.last_line end
     if o.adjacent_punct ~= nil then opts.adjacent_punct = o.adjacent_punct end
     if o.line_start_bracket ~= nil then opts.line_start_bracket = o.line_start_bracket end
+    if o.cjk_space ~= nil then opts.cjk_space = o.cjk_space end
     resolve_quote_target()
 end
 
@@ -212,6 +215,20 @@ local function apply_ink_anchor(g)
 end
 pipeline.apply_ink_anchor = apply_ink_anchor
 
+-- 汉字之间的源码空格（多为源码换行）：中文排版里没有词间空格，ctex/xeCJK
+-- 与 luatexja 都把它丢掉。只删「两侧紧挨着中文字形」的空格 glue；中西文
+-- 之间的空格保留（作西文词距，见下方 western_word）。
+local function is_removable_cjk_space(g, prev_glyph)
+    if opts.cjk_space ~= "remove" or not prev_glyph then return false end
+    if not SPACE_SUBTYPES[D.getsubtype(g)] then return false end
+    local nxt = D.getnext(g)
+    if not nxt or D.getid(nxt) ~= GLYPH then return false end
+    local a = D.getfield(prev_glyph, "char")
+    local c = D.getfield(nxt, "char")
+    return a and c and cjkfont.is_cjk(a) and cjkfont.is_cjk(c) or false
+end
+pipeline.is_removable_cjk_space = is_removable_cjk_space
+
 function pipeline.process(head_d)
     local prev_glyph = nil
     local prev_node = nil     -- node immediately before curr in the walk
@@ -271,6 +288,14 @@ function pipeline.process(head_d)
             blocked = false
         elseif id == KERN or id == WHATSIT then
             -- transparent for boundary purposes (font kerns, marks)
+        elseif id == GLUE and not blocked and prev_node == prev_glyph
+            and is_removable_cjk_space(curr, prev_glyph) then
+            -- 删去后两字直接相邻，下一轮按普通汉字边界处理
+            local nxt = D.getnext(curr)
+            D.setlink(prev_node, nxt)
+            D.flush_node(curr)
+            curr = nxt
+            goto continue
         elseif id == GLUE or id == PENALTY then
             -- The boundary already has spacing/break semantics; skip it.
             -- Word spaces (from source blanks) get the western_word class so
@@ -310,6 +335,7 @@ function pipeline.process(head_d)
 
         prev_node = curr
         curr = D.getnext(curr)
+        ::continue::
     end
 
     return head_d

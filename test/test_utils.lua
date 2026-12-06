@@ -189,6 +189,7 @@ node = {
             end
             return head
         end,
+        flush_node = function(n) end,
         remove = function(head, n)
             if head == n then return n.next end
             local curr = head

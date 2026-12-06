@@ -36,7 +36,8 @@ end
 local function run(nodes, setup)
     pipeline.setup({ style = "mainland", level = "basic",
                      cjk_latin_space = true, inter_cjk_stretch = 0.05,
-                     quote_style = "keep", hanging_punct = false })
+                     quote_style = "keep", hanging_punct = false,
+                     cjk_space = "remove" })
     if setup then pipeline.setup(setup) end
     local head = test_utils.link_nodes(nodes)
     return describe(pipeline.process(head))
@@ -120,6 +121,41 @@ test_utils.run_test("word space wider than 1/2 em keeps the font's own stretch",
     local stretch = math.floor(0.3 * EM)
     local seq = run({ glyph(0x61), word_space(w, stretch, 0), glyph(0x62) })
     test_utils.assert_eq(seq[2].stretch, stretch)
+end)
+
+-- 汉字之间的源码空格（ctex space 选项）
+test_utils.run_test("cjk space: source space between hanzi removed", function()
+    -- 一[空格]二 → 一 [汉字间 glue] 二，与没有空格时相同
+    local seq = run({ glyph(0x4E00), word_space(200000, 0, 0), glyph(0x4E8C) })
+    test_utils.assert_eq(#seq, 3)
+    test_utils.assert_eq(seq[2].width, 0)
+    test_utils.assert_eq(seq[2].class, spacing.ADJUST_CLASS_CODES.fallback)
+end)
+
+test_utils.run_test("cjk space: 。[space]“ removed (CJK punctuation)", function()
+    local seq = run({ glyph(0x3002), word_space(200000, 0, 0), glyph(0x201C) })
+    for _, d in ipairs(seq) do
+        test_utils.assert_true(d.id ~= GLUE or d.width ~= 200000)
+    end
+end)
+
+test_utils.run_test("cjk space: space between hanzi and Latin kept", function()
+    local seq = run({ glyph(0x4E00), word_space(200000, 0, 0), glyph(0x61) })
+    test_utils.assert_eq(#seq, 3)
+    test_utils.assert_eq(seq[2].width, 200000)
+end)
+
+test_utils.run_test("cjk space: keep option leaves the space", function()
+    local seq = run({ glyph(0x4E00), word_space(200000, 0, 0), glyph(0x4E8C) },
+                    { cjk_space = "keep" })
+    test_utils.assert_eq(#seq, 3)
+    test_utils.assert_eq(seq[2].width, 200000)
+end)
+
+test_utils.run_test("cjk space: non-space glue (\\hspace) kept", function()
+    local g = test_utils.make_direct_node(GLUE, { subtype = 0, width = 200000 })
+    local seq = run({ glyph(0x4E00), g, glyph(0x4E8C) })
+    test_utils.assert_eq(seq[2].width, 200000)
 end)
 
 test_utils.run_test("word space: stretch clamped so the gap stays <= 1/2 em", function()

@@ -28,7 +28,8 @@
 % \chinese、\CTEXnumber、\CTEXdigits、\CTeX；标题（ctexheading）。
 % 字体：fontset 选项（luatex-cn-ctex-fontset.sty）与中西文字体分流
 % （hori/luatex-cn-hori-cjkfont.sty）。
-% 已接受但未实现（发警告，不报错）：zihao、linespread、punct、space 等，
+% space 选项 / 键：汉字间源码空格（hori 的 cjk-space）。
+% 已接受但未实现（发警告，不报错）：zihao、linespread、punct 等，
 % 分别在路线图 C3（字号版式）、C5（标点）实现。
 % 设计与进度：docs/CTEX-COMPAT.md
 
@@ -76,6 +77,16 @@
 \clist_new:N \l__luatexcn_ctex_heading_opts_clist
 \tl_new:N \l__luatexcn_ctex_fontset_tl
 \bool_new:N \l__luatexcn_ctex_fontset_explicit_bool
+\tl_new:N \l__luatexcn_ctex_space_tl
+
+% ctex 的 space：true = 保留汉字间空格；auto（默认）/ false = 丢掉
+% （同 ctex 在 XeLaTeX 下经 xeCJK 的 CJKspace 行为）
+\cs_new_protected:Npn \__luatexcn_ctex_set_space:n #1
+  {
+    \str_if_eq:nnTF {#1} { true }
+      { \horiSetup { cjk-space = keep } }
+      { \horiSetup { cjk-space = remove } }
+  }
 
 \keys_define:nn { luatexcn / ctex / option }
   {
@@ -99,6 +110,10 @@
     nofonts    .code:n = { \keys_set:nn { luatexcn / ctex / option } { fontset = none } } ,
     adobefonts .code:n = { \keys_set:nn { luatexcn / ctex / option } { fontset = adobe } } ,
     winfonts   .code:n = { \keys_set:nn { luatexcn / ctex / option } { fontset = windows } } ,
+    space .choices:nn = { true , auto , false }
+      { \tl_set:Nn \l__luatexcn_ctex_space_tl {#1} } ,
+    space .default:n = { true } ,
+    nospace .code:n = { \keys_set:nn { luatexcn / ctex / option } { space = false } } ,
     UTF8 .code:n = { } ,
     GBK  .code:n = { \msg_warning:nn { luatex-cn-ctex } { gbk } } ,
     % ctex 的引擎 / 映射选项：luatex-cn 只跑 LuaTeX，没有可选的
@@ -124,11 +139,14 @@
 
 % 中文取值（heading=是 等，issue #85）
 \RequirePackage{shared/luatex-cn-zh-values}
-\luatexcn_zh_values_enable:nn { luatexcn / ctex / option } { heading , scheme }
+\luatexcn_zh_values_enable:nn { luatexcn / ctex / option } { heading , scheme , space }
 
 % 入口 luatex-cn.sty 收集的选项
 \tl_if_exist:NT \g_luatexcn_ctex_options_tl
   { \keys_set:nV { luatexcn / ctex / option } \g_luatexcn_ctex_options_tl }
+
+\tl_if_empty:NF \l__luatexcn_ctex_space_tl
+  { \exp_args:NV \__luatexcn_ctex_set_space:n \l__luatexcn_ctex_space_tl }
 
 % ============================================================================
 % 字体集（C2）：中西文字体分流在 hori/luatex-cn-hori-cjkfont.sty
@@ -283,10 +301,17 @@
       } ,
   }
 
+\keys_define:nn { ctex }
+  {
+    space .choices:nn = { true , auto , false }
+      { \__luatexcn_ctex_set_space:n {#1} } ,
+    space .default:n = { true } ,
+  }
+
 % ---- 已接受、尚未实现的 \ctexset 键 -----------------------------------------
 \clist_map_inline:nn
   {
-    linestretch , captiondelimiter , fontset , punct , space , CJKecglue ,
+    linestretch , captiondelimiter , fontset , punct , CJKecglue ,
     clearalternatefont , resetalternatefont , declarecharrange
   }
   {

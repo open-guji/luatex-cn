@@ -621,6 +621,24 @@ function textbox.process_inner_box(box_num, params)
     end
 end
 
+--- Mark a TeX box holding an image as a one-cell inline block (\InlineImage / \行内图).
+-- The flatten stage keeps boxes carrying ATTR_TEXTBOX_WIDTH/HEIGHT whole and the
+-- layout gives them width x height cells, so the image takes one grid cell and
+-- flows with the column like a character (bare rule/image nodes are dropped).
+-- The current jiazhu attributes are copied so the image can sit inside a 夹注.
+-- @param box_num (number) TeX box register number
+-- @param cells (number|nil) cells occupied along the column (default 1)
+function textbox.mark_inline_image(box_num, cells)
+    local box = tex.box[box_num]
+    if not box then return end
+    node.set_attribute(box, constants.ATTR_TEXTBOX_WIDTH, 1)
+    node.set_attribute(box, constants.ATTR_TEXTBOX_HEIGHT, math.max(1, tonumber(cells) or 1))
+    for _, a in ipairs({ constants.ATTR_JIAZHU, constants.ATTR_JIAZHU_SUB, constants.ATTR_JIAZHU_MODE }) do
+        local v = tex.attribute[a]
+        if v and v > 0 then node.set_attribute(box, a, v) end
+    end
+end
+
 --- Register a floating textbox from a TeX box
 -- @param box_num (number) TeX box register number
 -- @param params (table) { x = string/dim, y = string/dim }

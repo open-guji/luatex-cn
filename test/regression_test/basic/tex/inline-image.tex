@@ -1,0 +1,13 @@
+% 行内图 \行内图／\InlineImage：小图当一个字放进格里，随列走（正文、夹注、digital 双列都要占格）
+\documentclass[四库全书彩色]{ltc-guji}
+\contentSetup{n-column=9, n-char-per-col=21}
+\设置字体族{TW-Kai}
+\title{行内图}
+\chapter{行内图}
+\begin{document}
+\begin{正文}
+\begin{段落}[indent=2]
+一陰一陽之謂道圖作\行内图{inline-image-fig.png}形，益恠誕矣。\夹注{夾注裏的圖\行内图{inline-image-fig.png}也占一格，前後各有字}正文接著寫\InlineImage[cells=2]{inline-image-fig.png}占兩格。
+\end{段落}
+\end{正文}
+\end{document}

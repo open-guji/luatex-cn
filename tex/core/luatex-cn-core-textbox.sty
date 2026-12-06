@@ -20,6 +20,7 @@
 \RequirePackage{core/luatex-cn-core-base}
 \RequirePackage{expl3}
 \RequirePackage{xparse}
+\RequirePackage{graphicx}
 \ProvidesExplPackage {core/luatex-cn-core-textbox} {2026/12/02} {0.4.6} {TextBox Support for Vertical Typesetting}
 
 % Grid Textbox Command (Simplified for Single Column)
@@ -664,6 +665,53 @@
     ]{#2}
   }
 
+% ============================================================
+% 行内图 \InlineImage[opts]{file}
+% ============================================================
+% 把一张小图当作一个字放进格里，随列走、占一格（cells=N 占 N 格），正文、夹注里都能用。
+% 用于古籍原书里排在字间的小图（符号、图形字）。图按 width × height 等比缩放（默认 1em × 1em）。
+% 直接 \includegraphics 的图在竖排流程里会被丢掉，所以要经这个命令包成块。
+\box_new:N \l__luatexcn_inline_image_box
+\dim_new:N \l__luatexcn_inline_image_w_dim
+\dim_new:N \l__luatexcn_inline_image_h_dim
+\keys_define:nn { luatexcn / inline-image }
+  {
+    width .tl_set:N = \l__luatexcn_inline_image_width_tl,
+    width .initial:n = { 1em },
+    height .tl_set:N = \l__luatexcn_inline_image_height_tl,
+    height .initial:n = { 1em },
+    cells .int_set:N = \l__luatexcn_inline_image_cells_int,
+    cells .initial:n = 1,
+    宽 .tl_set:N = \l__luatexcn_inline_image_width_tl,
+    高 .tl_set:N = \l__luatexcn_inline_image_height_tl,
+    格数 .int_set:N = \l__luatexcn_inline_image_cells_int,
+  }
+\NewDocumentCommand{\InlineImage}{ O{} m }
+  {
+    \group_begin:
+    \keys_set:nn { luatexcn / inline-image } { #1 }
+    \dim_set:Nn \l__luatexcn_inline_image_w_dim { \l__luatexcn_inline_image_width_tl }
+    \dim_set:Nn \l__luatexcn_inline_image_h_dim
+      { ( \l__luatexcn_inline_image_height_tl ) * \l__luatexcn_inline_image_cells_int }
+    \hbox_set:Nn \l__luatexcn_inline_image_box
+      {
+        \includegraphics
+          [ width = \l__luatexcn_inline_image_w_dim ,
+            height = \l__luatexcn_inline_image_h_dim ,
+            keepaspectratio ]
+          { #2 }
+      }
+    \lua_now:e
+      {
+        require('core.luatex-cn-core-textbox').mark_inline_image(
+          \int_value:w \l__luatexcn_inline_image_box ,
+          \int_use:N \l__luatexcn_inline_image_cells_int )
+      }
+    \mode_leave_vertical:
+    \box_use:N \l__luatexcn_inline_image_box
+    \group_end:
+  }
+
 \ExplSyntaxOff%
 
 % ============================================================
@@ -671,6 +719,7 @@
 % ============================================================
 % Simplified Chinese / 简体
 \NewCommandCopy{\文本框}{\TextBox}
+\NewCommandCopy{\行内图}{\InlineImage}
 \NewCommandCopy{\文本框设置}{\textboxSetup}
 \NewCommandCopy{\填充文本框}{\FillTextBox}
 \NewDocumentCommand{\悬浮文本框}{ O{} +m }{\TextBox[floating=true, #1]{#2}}

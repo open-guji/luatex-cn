@@ -32,6 +32,11 @@ ENABLE_RE = re.compile(
 )
 
 
+# ctex 兼容层（tex/ctex/）在 ctex 自己的键空间里定义的键：取值与报错都要与
+# ctex 一致（ctex 的测试集会比对错误消息），故不登记中文取值
+CTEX_KEYSPACES = {"ctex"}
+
+
 def check_coverage():
     """每个 choice/布尔 key 都要登记到 zh-values 启用列表。"""
     files = glob.glob(os.path.join(REPO_ROOT, "tex", "**", "*.sty"), recursive=True)
@@ -50,6 +55,9 @@ def check_coverage():
             if m:
                 module = m.group(1)
             m = KEY_RE.match(line)
+            # ctex 键空间（\ctexset）的取值与报错照搬 ctex，不加中文取值
+            if module in CTEX_KEYSPACES:
+                continue
             if m and (module, m.group(1)) not in enabled:
                 missing.append(f"{os.path.relpath(path, REPO_ROOT)}: {module} / {m.group(1)}")
     return sorted(set(missing))

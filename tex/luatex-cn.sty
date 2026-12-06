@@ -71,6 +71,8 @@
     竖排编码 .default:n = { true },
     豎排編碼 .meta:n = { pdf-vertical = {#1} },
     豎排編碼 .default:n = { true },
+    % 与 ctex 同名的包选项（fontset、zihao、scheme、heading……）见下方
+    % \__luatexcn_entry_ctex_keys:n，收集后交给横排分支的 ctex 兼容层。
     % 其余键收集后原样透传给横排管道（竖排分支下若给了这些键，
     % 会在 PassOptionsToPackage 之前被丢弃并警告）
     unknown .code:n =
@@ -85,6 +87,42 @@
               { \l_keys_key_str = \exp_not:n { #1 } , }
           }
       },
+  }
+
+% ----------------------------------------------------------------------------
+% ctex 兼容：与 ctex 宏包同名的选项。用户把 \usepackage[...]{ctex} 换成
+% \usepackage[...]{luatex-cn} 即可，选项原样保留。这里只登记键名并收集
+% 「键=值」，含义由 ctex/luatex-cn-ctex.sty 解释（未实现的发警告）。
+% 必须是 luatexcn 键空间里的已知键：文档类的全局选项（如
+% \documentclass[fontset=fandol]{article}）只会传给已知键。
+% ----------------------------------------------------------------------------
+\tl_new:N \g_luatexcn_ctex_options_tl
+\cs_new_protected:Npn \__luatexcn_entry_ctex_collect:n #1
+  {
+    % 不带值的键（heading、sub3section……）#1 为空或 -NoValue-
+    \bool_lazy_or:nnTF { \tl_if_novalue_p:n { #1 } } { \tl_if_blank_p:n { #1 } }
+      { \tl_gput_right:Nx \g_luatexcn_ctex_options_tl { \l_keys_key_str , } }
+      {
+        \tl_gput_right:Nx \g_luatexcn_ctex_options_tl
+          { \l_keys_key_str = { \exp_not:n { #1 } } , }
+      }
+  }
+\clist_map_inline:nn
+  {
+    % 取值的选项
+    fontset , zihao , linespread , autoindent , scheme , heading ,
+    punct , space , zhmap , engine , experiment/font-size-system ,
+    % 不取值的选项（含 ctex 已废弃但仍接受的写法）
+    UTF8 , GBK , sub3section , sub4section , c5size , cs4size ,
+    nofonts , adobefonts , winfonts , nozhmap , nopunct , nospace ,
+    cap , nocap , fntef , fancyhdr , hyperref , indent , noindent ,
+    % 文档类的字号选项：ctex 见到它们就不改 \normalsize（等价 zihao=false）
+    8pt , 9pt , 10pt , 11pt , 12pt , 14pt , 17pt , 20pt , 25pt , 30pt ,
+    36pt , 48pt , 60pt
+  }
+  {
+    \keys_define:nn { luatexcn }
+      { #1 .code:n = { \__luatexcn_entry_ctex_collect:n { ##1 } } }
   }
 
 \ProcessKeysOptions { luatexcn }
@@ -138,6 +176,9 @@
     \exp_args:NV \PassOptionsToPackage \g__luatexcn_entry_hori_opts_tl
       { luatex-cn-hori }
     \RequirePackage{luatex-cn-hori}
+    % ctex 兼容层：ctex 同名选项、\ctexset、中文名称、\today、\chinese、
+    % 标题（[heading]，经 ctexheading.sty）。实现在 ctex/luatex-cn-ctex.sty
+    \RequirePackage{luatex-cn-ctex}
   }
 
 % ============================================================================

@@ -247,3 +247,70 @@ jobs:
         # 不依赖基线图像的自校验：wiki 参数标注图里每个尺寸「量出来的值 = 参数设定值」，
         # 以及格宽、格高的推导公式（issue #195）。只断言不出图。
         run: python3 scripts/build/build_figures.py --check
+
+  # ctex 兼容性（docs/CTEX-COMPAT.md）：ctex 自己的测试集改写导入行后用 lualatex
+  # 编译，打印通过表。路线图早期只报告进度、不卡 PR；达到里程碑后加 --min-pass。
+  ctex-compat:
+    runs-on: ubuntu-latest
+    needs: unit-test
+    continue-on-error: true
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Install TeX Live
+        uses: TeX-Live/setup-texlive-action@v4
+        with:
+          cache: true
+          packages: |
+            scheme-basic
+            latex-bin
+            luatex
+            luaotfload
+            luatexbase
+            ctablestack
+            fontspec
+            iftex
+            l3kernel
+            l3packages
+            l3build
+            ctex
+            zhnumber
+            cjk
+            tools
+            amsmath
+            amscls
+            amsfonts
+            lm
+            hyperref
+            beamer
+            translator
+            caption
+            cleveref
+            enumitem
+            fancyhdr
+            geometry
+            graphics
+            xcolor
+            pgf
+            titlesec
+            tocloft
+            etoolbox
+            koma-script
+            ulem
+            url
+            epstopdf-pkg
+            firstaid
+
+      - name: Link luatex-cn into TEXMFHOME
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/ci-texmf/tex/lualatex"
+          ln -s "$GITHUB_WORKSPACE/tex" "$GITHUB_WORKSPACE/ci-texmf/tex/lualatex/luatex-cn"
+          echo "TEXMFHOME=$GITHUB_WORKSPACE/ci-texmf" >> "$GITHUB_ENV"
+
+      - name: Run ctex compatibility report
+        # 先串行建好 luaotfload 字体数据库，免得并行编译同时重扫
+        run: |
+          luaotfload-tool --update
+          python3 test/ctex_compat_test.py --json ctex-compat.json | tee ctex-compat.md
+          cat ctex-compat.md >> "$GITHUB_STEP_SUMMARY"

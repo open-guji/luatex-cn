@@ -54,6 +54,7 @@ tex/
 │   └── luatex-cn-guji-yinzhang.sty      # 印章
 ├── shared/         # clreq 共享规则内核（标点表 / 行内调整求解器 / 禁则 / 字面锚点，横竖排共用）
 ├── hori/           # 横排后端（clreq 横排管道）
+├── ctex/           # ctex 兼容层（横排分支：ctex 同名选项、\ctexset、标题经 ctexheading）
 ├── banxin/         # 版心相关
 ├── decorate/       # 装饰元素
 ├── digital/        # 数字化布局模式（ltc-guji-digital）
@@ -220,6 +221,16 @@ python3 test/param_check_test.py
 # 版心宽与上/中比「量出来的值 = 参数设定值」，以及格宽、格高的推导公式（issue #195）。
 python3 scripts/build/build_figures.py --check   # 只校验（CI 跑这个）
 python3 scripts/build/build_figures.py           # 校验通过后重新出图（需 Pillow、pdftoppm）
+```
+
+### ctex 兼容性测试（ctex Compat Test）
+```bash
+# 用 ctex 自己的测试集（ctex-kit ctex/test，按固定 commit 下载到 test/ctex_compat/，
+# 不入库）检验 ctex 兼容层：改写导入行（ctex → luatex-cn，ctexart → article +
+# [heading]）后用 lualatex 编译，打印「编译 / 日志块与 ctex 相同 / 缺字」通过表。
+# 只报告不失败（CI 同）；设计与进度见 docs/CTEX-COMPAT.md
+python3 test/ctex_compat_test.py
+python3 test/ctex_compat_test.py heading names --keep   # 只跑部分用例并保留编译目录
 ```
 
 ### clreq 断言测试（横排规范符合性）

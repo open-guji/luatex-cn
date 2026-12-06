@@ -77,6 +77,14 @@ local function build_straight_line(x_bp, y_start_bp, y_end_bp, rgb, lw_bp)
         rgb, lw_bp, x_bp, y_start_bp, x_bp, y_end_bp)
 end
 
+--- Build PDF command for a double straight line (地名号: two parallel lines)
+-- The pair is centred on x_bp; gap_bp is the distance between the two line centres.
+local function build_double_line(x_bp, y_start_bp, y_end_bp, rgb, lw_bp, gap_bp)
+    local x1, x2 = x_bp - gap_bp / 2, x_bp + gap_bp / 2
+    return string.format("q %s RG %.4f w %.4f %.4f m %.4f %.4f l %.4f %.4f m %.4f %.4f l S Q",
+        rgb, lw_bp, x1, y_start_bp, x1, y_end_bp, x2, y_start_bp, x2, y_end_bp)
+end
+
 --- Build PDF command for a standard wavy line (smooth sine wave)
 -- Uses 4 cubic Bézier curves per period (one per quarter), with control
 -- points derived from the parametric derivative of sin(). This ensures:
@@ -447,6 +455,10 @@ function linemark.render_line_marks(p_head, entries, ctx)
                     local period_bp = total_length_bp / wave_count
                     local build_wave = style == "cursive" and build_wavy_cursive or build_wavy_standard
                     pdf_cmd = build_wave(line_x_bp, y_start_bp, period_bp, wave_count, seg_amp_bp, rgb, seg_lw_bp)
+                elseif reg.type == "double" then
+                    -- two parallel lines, centres 3 line widths apart (at least 1.2bp)
+                    local gap_bp = math.max(seg_lw_bp * 3, 1.2)
+                    pdf_cmd = build_double_line(line_x_bp, y_start_bp, y_end_bp, rgb, seg_lw_bp, gap_bp)
                 else
                     -- straight line
                     pdf_cmd = build_straight_line(line_x_bp, y_start_bp, y_end_bp, rgb, seg_lw_bp)

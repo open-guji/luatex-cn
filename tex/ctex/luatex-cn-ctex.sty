@@ -355,7 +355,7 @@
 % ---- 已接受、尚未实现的 \ctexset 键 -----------------------------------------
 \clist_map_inline:nn
   {
-    linestretch , captiondelimiter , fontset , punct , CJKecglue ,
+    linestretch , captiondelimiter , fontset , punct ,
     clearalternatefont , resetalternatefont , declarecharrange
   }
   {
@@ -365,6 +365,9 @@
           { \__luatexcn_ctex_warn_once:nn { key-not-implemented } {#1} }
       }
   }
+
+% luatexja 参数命令（\ltjsetparameter 等）与 CJKecglue
+\RequirePackage { luatex-cn-ctex-ltj }
 
 % ============================================================================
 % \CTeX 标志

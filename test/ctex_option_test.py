@@ -12,6 +12,8 @@ ctex 自己的测试集（test/ctex_compat_test.py）只能看「能不能编译
    （12pt）就不按号数重排；zihao=-4、linespread=1.5、scheme=plain；\\zihao{n}
    的字号与基线距；未定义号数报错。数值与 ctex 相同（word 字号体系）。
 3. \\ziju（C3）：汉字间距 = 倍数 × 字号，随字号变化，出组恢复。
+4. \\ltjsetparameter{kanjiskip / xkanjiskip}、\\ctexset{experiment/CJKecglue}
+   （C6 起步）：汉字间、中西文间距按设定值，守组；\\ltjgetparameter 读回。
 
 需要 Fandol 字体（TeX Live 的 fandol 包）。
 
@@ -248,12 +250,78 @@ def check_ziju(workdir):
     return fails
 
 
+LTJ_DOC = r"""\documentclass{article}
+\usepackage{luatex-cn}
+\begin{document}
+\noindent 甲乙English
+
+{\ltjsetparameter{kanjiskip=5pt, xkanjiskip=10pt}%
+\typeout{VAL k=\ltjgetparameter{kanjiskip}}%
+\typeout{VAL x=\ltjgetparameter{xkanjiskip}}%
+\noindent 丙丁Hello\par}
+
+{\ctexset{experiment/CJKecglue=20pt}\noindent 戊World\par}
+
+\typeout{VAL k0=\ltjgetparameter{kanjiskip}}
+\noindent 庚辛English
+\end{document}
+"""
+
+
+def check_ltj(workdir):
+    """kanjiskip / xkanjiskip：用 pdftotext -bbox 量字间距。"""
+    print("\\ltjsetparameter / CJKecglue：汉字间与中西文间距")
+    r = run_lualatex(LTJ_DOC, workdir, "ltj")
+    log = r.stdout.decode("utf-8", "replace")
+    pdf = os.path.join(workdir, "ltj.pdf")
+    if not os.path.exists(pdf):
+        print("  [FAIL]  编译失败")
+        return 1
+    t = subprocess.run(["pdftotext", "-bbox", pdf, "-"], capture_output=True)
+    words = [(float(a), float(b), w) for a, b, w in re.findall(
+        r'<word xMin="([\d.]+)"[^>]*xMax="([\d.]+)"[^>]*>([^<]*)</word>',
+        t.stdout.decode("utf-8", "replace"))]
+    # 汉字逐字拆开；西文词整体（中西之间有间距，pdftotext 必然分成两个词）
+    pos = {}
+    for x0, x1, w in words:
+        if all(ord(ch) > 0x2E80 for ch in w):
+            for k, ch in enumerate(w):
+                pos[ch] = (x0 + (x1 - x0) * k / len(w), x0 + (x1 - x0) * (k + 1) / len(w))
+        else:
+            pos[w] = (x0, x1)
+
+    def gap(a, b):
+        return pos[b][0] - pos[a][1] if a in pos and b in pos else None
+
+    bp = 72 / 72.27
+    cases = [
+        ("kanjiskip=5pt：汉字间 5pt", "丙", "丁", 5 * bp),
+        ("xkanjiskip=10pt：中西间 10pt", "丁", "Hello", 10 * bp),
+        ("CJKecglue=20pt：中西间 20pt", "戊", "World", 20 * bp),
+        ("出组恢复：汉字间无字距", "庚", "辛", 0.0),
+    ]
+    fails = 0
+    for desc, a, b, want in cases:
+        g = gap(a, b)
+        ok = g is not None and abs(g - want) < 0.4
+        shown = "找不到字" if g is None else f"{g:.2f}bp（应为 {want:.2f}）"
+        print(f"  [{'OK' if ok else 'FAIL'}]  {desc}：{shown}")
+        fails += not ok
+    vals = log_values(log)
+    for k, want in (("k", "5.0pt"), ("x", "10.0pt"), ("k0", "0.0pt plus 0.527pt")):
+        ok = vals.get(k) == want
+        print(f"  [{'OK' if ok else 'FAIL'}]  \\ltjgetparameter（{k}）：{vals.get(k)}（应为 {want}）")
+        fails += not ok
+    return fails
+
+
 def main():
     fails = 0
     with tempfile.TemporaryDirectory() as d:
         fails += check_space(d)
         fails += check_size(d)
         fails += check_ziju(d)
+        fails += check_ltj(d)
     print()
     if fails:
         print(f"ctex 选项：{fails} 项失败")

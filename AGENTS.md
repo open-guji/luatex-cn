@@ -54,7 +54,7 @@ tex/
 │   └── luatex-cn-guji-yinzhang.sty      # 印章
 ├── shared/         # clreq 共享规则内核（标点表 / 行内调整求解器 / 禁则 / 字面锚点，横竖排共用）
 ├── hori/           # 横排后端（clreq 横排管道）
-├── ctex/           # ctex 兼容层（横排分支：ctex 同名选项、\ctexset、标题经 ctexheading）
+├── ctex/           # ctex 兼容层（横排分支：ctex 同名选项、\ctexset、标题经 ctexheading、luatexja 参数命令）
 ├── banxin/         # 版心相关
 ├── decorate/       # 装饰元素
 ├── digital/        # 数字化布局模式（ltc-guji-digital）
@@ -247,7 +247,8 @@ python3 test/cjkfont_test.py
 # 不依赖基线图像的自校验：ctex 兼容层已实现的每个选项 / \ctexset 键编一份小文档，
 # 用 pdftotext -bbox 或日志度量断言效果（space：汉字间源码空格默认丢掉，
 # space=true / cjk-space=keep 保留，中西文之间的空格始终保留；zihao / linespread
-# 的各级字号与行距、\zihao 号数、\ziju 字距，数值对照 ctex）。
+# 的各级字号与行距、\zihao 号数、\ziju 字距，数值对照 ctex；\ltjsetparameter 的
+# kanjiskip / xkanjiskip 与 \ctexset{experiment/CJKecglue} 实测字间距）。
 python3 test/ctex_option_test.py
 ```
 

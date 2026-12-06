@@ -85,6 +85,19 @@ clreq 横排管道排中文。luatex-cn 不依赖 ctex.sty（也就不载入 lua
   旧版面，写 `\usepackage[linespread=1]{luatex-cn}`，或直接载入
   `luatex-cn-hori`（不带 ctex 兼容层）。
 
+### luatexja 参数命令（C6 起步）
+
+- `\ltjsetparameter{kanjiskip = <glue>, xkanjiskip = <glue>}`：两个汉字之间、
+  中文与西文之间的 glue，守组（同 luatexja）。kanjiskip 不替换标点旁的间距
+  （那里由 clreq 标点挤压管，同 luatexja 有 JFM glue 处不插 kanjiskip）；
+  xkanjiskip 在 clreq 中西间距开启时生效。其余键接受并警告一次。
+- `\ltjgetparameter{kanjiskip | xkanjiskip}`：读回设定值；没设置时给 clreq
+  默认（汉字间 0 + 0.05 字宽兜底拉伸，中西间 1/4 字宽、可挤到 1/8、拉到 1/2），
+  与 ctex 的默认 ccglue 数值不同，版面也按 clreq 排。
+- `\ctexset{experiment/CJKecglue = <glue>}`（旧写法 `CJKecglue`）即 xkanjiskip。
+- 实现：TeX 端把 glue 登记到横排管道，属性里存序号，管道在插汉字间 / 中西间
+  glue 时换成登记值（`luatex-cn-ctex-ltj.sty`、`pipeline.register_skip`）。
+
 ## 测试：ctex 自己的测试集
 
 ```bash
@@ -106,7 +119,10 @@ CI 里只报告、不失败；达到里程碑后用 `--min-pass N` 防倒退。
 
 ## 进度
 
-C3（字号版式）完成时：**能编译 179 / 184**，日志块全部相同的 56 个。余下 5 个
+C6 起步（luatexja 参数命令）后：**能编译 181 / 184**，余下 3 个是 AlternateFont、
+ctex 的 macOS 内部宏、koma-script 调 ctex 内部命令。
+
+C3（字号版式）完成时：能编译 179 / 184，日志块全部相同的 56 个。余下 5 个
 见下表。选项的版面效果由 `test/ctex_option_test.py` 逐项断言。
 
 C2（中西文字体分流）完成时：能编译 162 / 184，日志块全部相同的 43 个；
@@ -127,7 +143,7 @@ C0 + C1 完成时（ctex-kit `a296047e27`）：能编译 150 / 184，另有 13 �
 | `\ctexset` | 9 | 0 | 0 | |
 | 页眉 header / fancyhdr | 8 | 0 | 0 | |
 | 目录 toc | 7 | 0 | 0 | |
-| 标点与间距 | 7 | 2 | 0 | `\ltjsetparameter`（C6） |
+| 标点与间距 | 7 | 2 | 0 | `\ltjsetparameter`（C6，已在 C6 起步中解决） |
 | hyperref | 6 | 0 | 0 | |
 | 第三方宏包 | 4 | 1 | 2 | koma-script 调 ctex 内部命令 |
 | beamer | 3 | 0 | 0 | |

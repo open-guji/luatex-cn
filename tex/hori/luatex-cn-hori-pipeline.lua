@@ -108,6 +108,20 @@ local function em_size(glyph_d)
     return (f and f.size) or 655360  -- fallback 10pt
 end
 
+-- 字距（ctex \ziju）：每个字形带的属性值（sp）加到其后的汉字间 glue 上。
+-- 属性由 ctex 兼容层在 \selectfont 时按 \ziju × \ccwd 设置，未设置时为空。
+local ziju_attr = nil
+local function ziju_of(glyph_d)
+    if not ziju_attr then
+        ziju_attr = luatexbase.attributes and luatexbase.attributes["luatexcn@ziju@attr"]
+        if not ziju_attr then return 0 end
+    end
+    local v = D.get_attribute(glyph_d, ziju_attr)
+    if not v or v == -0x7FFFFFFF then return 0 end
+    return v
+end
+pipeline.ziju_of = ziju_of
+
 local function make_penalty(value)
     local p = D.new(PENALTY)
     D.setfield(p, "penalty", value)
@@ -272,6 +286,13 @@ function pipeline.process(head_d)
                             math.floor(action.glue.stretch * em + 0.5),
                             math.floor(action.glue.shrink * em + 0.5),
                             action.glue.class)
+                        if action.glue.class == "fallback"
+                            and cjkfont.is_cjk(a) and cjkfont.is_cjk(c) then
+                            local z = ziju_of(prev_glyph)
+                            if z ~= 0 then
+                                D.setfield(g, "width", D.getfield(g, "width") + z)
+                            end
+                        end
                         -- prev_node → [penalty] → glue → curr
                         if action.penalty then
                             local p = make_penalty(action.penalty)

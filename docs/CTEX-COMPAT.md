@@ -68,6 +68,23 @@ clreq 横排管道排中文。luatex-cn 不依赖 ctex.sty（也就不载入 lua
 - 只删字体空格（interword glue），`\hspace`、`~` 等显式间距不动。
 - `test/ctex_option_test.py` 逐项断言 ctex 选项的版面效果。
 
+### 字号与行距（C3）
+
+- `zihao = 5 | -4 | false`：按号数重排 `\normalsize`、`\small` 等各级字号
+  （五号 / 小四体系，各级号数与显示公式间距同 ctex 的 c5size / cs4size）。
+  不给时中文方案取 5，`scheme=plain` 不动；文档类给了 `10pt`、`12pt` 等字号
+  选项时也不动，与 ctex 相同。`c5size`、`cs4size` 是旧写法。
+- `linespread = <倍数>`：不给时中文方案取 1.3。
+- `\zihao{<号>}`：16 个号数（8 … 0、-0），字号按 word 体系（与 Word 一致，
+  单位 bp），基线距 1.2 倍；未定义的号数报错。数学字号同 ctex 声明。
+- `\ziju{<倍数>}`：两个中文字符之间加 倍数 × `\ccwd` 的字距，随字号换算、
+  守组。横排管道把它加在汉字间的断点 glue 上，行内调整仍可伸缩。
+- `\CTEXsetfont`：同 `\selectfont`，刷新 `\ccwd` 与字距。
+- **对现有横排文档的影响**：`\usepackage{luatex-cn}` 的横排文档现在默认
+  1.3 倍行距（ctex 的中文方案），文档类没给字号选项时正文为五号。要保持
+  旧版面，写 `\usepackage[linespread=1]{luatex-cn}`，或直接载入
+  `luatex-cn-hori`（不带 ctex 兼容层）。
+
 ## 测试：ctex 自己的测试集
 
 ```bash
@@ -89,29 +106,32 @@ CI 里只报告、不失败；达到里程碑后用 `--min-pass N` 防倒退。
 
 ## 进度
 
-C2（中西文字体分流）完成时：**能编译 162 / 184**，日志块全部相同的 43 个；
+C3（字号版式）完成时：**能编译 179 / 184**，日志块全部相同的 56 个。余下 5 个
+见下表。选项的版面效果由 `test/ctex_option_test.py` 逐项断言。
+
+C2（中西文字体分流）完成时：能编译 162 / 184，日志块全部相同的 43 个；
 能编译的用例里只有 1 个有缺字（C1 时绝大多数汉字缺字）。字符级的字体选择由
 `test/cjkfont_test.py` 逐字断言。
 
-C0 + C1 完成时（ctex-kit `a296047e27`）：**能编译 150 / 184**，另有 13 个不适用；
+C0 + C1 完成时（ctex-kit `a296047e27`）：能编译 150 / 184，另有 13 个不适用；
 日志块与 ctex 全部相同的 39 个。改动前为 4 / 184。
 
-下表为 C2 完成时的分类结果：
+下表为 C3 完成时的分类结果：
 
 | 类别 | 通过 | 失败 | 不适用 | 失败原因 / 所属阶段 |
 |---|---|---|---|---|
-| 标题 heading | 53 | 1 | 0 | `\zihao`（C3） |
-| 基础 basic 与其他常规文档 | 36 | 1 | 0 | `\zihao`（C3） |
+| 标题 heading | 54 | 0 | 0 | |
+| 基础 basic 与其他常规文档 | 37 | 0 | 0 | |
 | 字体 fonts | 12 | 2 | 1 | 分区备用字体 AlternateFont（C2 余项）；ctex 的 macOS 内部判断 |
 | 名称、数字、日期 | 9 | 0 | 0 | |
-| `\ctexset` | 8 | 1 | 0 | `\ziju`、`\CTEXsetfont`（C3） |
+| `\ctexset` | 9 | 0 | 0 | |
 | 页眉 header / fancyhdr | 8 | 0 | 0 | |
 | 目录 toc | 7 | 0 | 0 | |
 | 标点与间距 | 7 | 2 | 0 | `\ltjsetparameter`（C6） |
 | hyperref | 6 | 0 | 0 | |
 | 第三方宏包 | 4 | 1 | 2 | koma-script 调 ctex 内部命令 |
 | beamer | 3 | 0 | 0 | |
-| 字号 fontsize / zihao | 8 | 14 | 3 | `\zihao`、`\ziju`（C3） |
+| 字号 fontsize / zihao | 22 | 0 | 3 | |
 | ctex 内部机制 | 1 | 0 | 4 | 不适用 |
 | 论文模板（contrib） | 0 | 0 | 3 | 类文件内部载入 ctex（C5） |
 
@@ -121,7 +141,7 @@ C0 + C1 完成时（ctex-kit `a296047e27`）：**能编译 150 / 184**，另有 
 | 功能 | 阶段 |
 |---|---|
 | AlternateFont / `declarecharrange` / `\ctexset{fontset=}` | C2 余项 |
-| `zihao`、`\zihao`、`linespread`、`\ziju`、`\ccwd` 实测 | C3 |
+| `\ccwd` 按字体实测（现取 1em）、`\ctexset{linestretch=}` | C3 余项 |
 | `punct`、`CJKecglue` | C5 |
 | thuthesis、pkuthss、elegantbook 等内部载入 ctex 的模板 | C5 |
 | luatexja 用户命令 | C6 |

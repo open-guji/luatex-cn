@@ -17,7 +17,7 @@ sourcepkgdir          = "tex"
 docpkgdir             = "doc"
 
 -- Source files (included in the ZIP)
-sourcefiles           = { "**/*.sty", "**/*.cls", "**/*.lua", "**/*.cfg" }
+sourcefiles           = { "**/*.sty", "**/*.cls", "**/*.lua", "**/*.cfg", "**/*.def" }
 
 -- Documentation and example files (Chinese folders copied in ctan_hook)
 -- 只放包顶层文件；docs/ 下的说明文档在 finalize_ctan_docs 里并入 doc/，
@@ -314,7 +314,7 @@ end
 -- Sanitize all project files
 local function sanitize_project_files()
   print("--- Checking file encoding and line endings ---")
-  local extensions = { "%.sty", "%.cls", "%.lua", "%.tex", "%.md", "%.py", "%.txt" }
+  local extensions = { "%.sty", "%.def", "%.cls", "%.lua", "%.tex", "%.md", "%.py", "%.txt" }
   walk_dir(".", sanitize_file, extensions)
   print("--- Check complete ---")
 end
@@ -440,7 +440,7 @@ local function post_process_ctan(staging_path)
     print(">>> Cleaning flattened source files from root...")
     local entries = list_dir(staging_path)
     for _, entry in ipairs(entries) do
-      if entry:match("%.sty$") or entry:match("%.cls$") or entry:match("%.lua$") or entry:match("%.cfg$") then
+      if entry:match("%.sty$") or entry:match("%.cls$") or entry:match("%.lua$") or entry:match("%.cfg$") or entry:match("%.def$") then
         local file_path = join_path(staging_path, entry)
         if not is_dir(file_path) then
           print("  Removing: " .. entry)

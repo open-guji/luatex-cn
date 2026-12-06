@@ -231,6 +231,7 @@ python3 scripts/build/build_figures.py           # 校验通过后重新出图�
 # 只报告不失败（CI 同）；设计与进度见 docs/CTEX-COMPAT.md
 python3 test/ctex_compat_test.py
 python3 test/ctex_compat_test.py heading names --keep   # 只跑部分用例并保留编译目录
+python3 test/ctex_compat_test.py --preload   # 「加一行」模式：文档不动，\documentclass 前插 \RequirePackage{luatex-cn}
 ```
 
 ### 中西文字体分流测试（CJK Font Split Test）
@@ -249,7 +250,9 @@ python3 test/cjkfont_test.py
 # 用 pdftotext -bbox 或日志度量断言效果（space：汉字间源码空格默认丢掉，
 # space=true / cjk-space=keep 保留，中西文之间的空格始终保留；zihao / linespread
 # 的各级字号与行距、\zihao 号数、\ziju 字距，数值对照 ctex；\ltjsetparameter 的
-# kanjiskip / xkanjiskip 与 \ctexset{experiment/CJKecglue} 实测字间距）。
+# kanjiskip / xkanjiskip 与 \ctexset{experiment/CJKecglue} 实测字间距；
+# 「加一行」：\documentclass 前 \RequirePackage{luatex-cn} 后 ctexart / ctexbook /
+# \usepackage{ctex} 的选项生效）。
 python3 test/ctex_option_test.py
 ```
 

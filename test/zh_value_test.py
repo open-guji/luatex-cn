@@ -33,8 +33,9 @@ ENABLE_RE = re.compile(
 
 
 # ctex 兼容层（tex/ctex/）在 ctex 自己的键空间里定义的键：取值与报错都要与
-# ctex 一致（ctex 的测试集会比对错误消息），故不登记中文取值
-CTEX_KEYSPACES = {"ctex"}
+# ctex 一致（ctex 的测试集会比对错误消息），故不登记中文取值。\xeCJKsetup 的
+# 键（luatexcn / xecjk）同理：只为接住照 xeCJK 写的模板，取值照搬 xeCJK
+CTEX_KEYSPACES = {"ctex", "luatexcn / xecjk"}
 
 
 def check_coverage():

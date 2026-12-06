@@ -83,6 +83,8 @@ jobs:
             tools
             # 横排中文字体的默认字体集（Linux = fandol），中西文字体分流测试用
             fandol
+            # heading 选项复用 ctexheading.sty（随 ctex 宏包发行；不载入 ctex.sty）
+            ctex
 
       # CTAN 镜像抽风时 tlmgr install 会整批下载失败，而 setup-texlive-action 仍把
       # 这份装了一半的 TeX Live 按主键存进 Actions cache；之后每次运行命中主键就跳过
@@ -92,8 +94,8 @@ jobs:
       # 不再需要手工删缓存。补装后再验一次，仍缺包才判失败。
       - name: Verify / repair TeX Live packages
         env:
-          REQUIRED_STY: FandolSong-Regular.otf zhnumber.sty indentfirst.sty xcolor.sty fontspec.sty pgf.sty luatexbase.sty ctablestack.sty enumitem.sty environ.sty trimspaces.sty eso-pic.sty xkeyval.sty etoolbox.sty geometry.sty iftex.sty graphicx.sty
-          REPAIR_PKGS: fandol zhnumber tools latex-bin luatex luaotfload luatexbase ctablestack fontspec iftex geometry graphics enumitem environ trimspaces eso-pic xkeyval etoolbox l3kernel l3packages pgf xcolor
+          REQUIRED_STY: FandolSong-Regular.otf ctexheading.sty zhnumber.sty indentfirst.sty xcolor.sty fontspec.sty pgf.sty luatexbase.sty ctablestack.sty enumitem.sty environ.sty trimspaces.sty eso-pic.sty xkeyval.sty etoolbox.sty geometry.sty iftex.sty graphicx.sty
+          REPAIR_PKGS: fandol ctex zhnumber tools latex-bin luatex luaotfload luatexbase ctablestack fontspec iftex geometry graphics enumitem environ trimspaces eso-pic xkeyval etoolbox l3kernel l3packages pgf xcolor
         run: |
           missing() {
             for f in $REQUIRED_STY; do

@@ -1,0 +1,248 @@
+% Copyright 2026 Open-Guji (https://github.com/open-guji)
+%
+% Licensed under the Apache License, Version 2.0 (the "License");
+% you may not use this file except in compliance with the License.
+% You may obtain a copy of the License at
+%
+%     http://www.apache.org/licenses/LICENSE-2.0
+%
+% Unless required by applicable law or agreed to in writing, software
+% distributed under the License is distributed on an "AS IS" BASIS,
+% WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+% See the License for the specific language governing permissions and
+% limitations under the License.
+
+% luatex-cn-ctex-fontset.sty — ctex 的 fontset 选项（ctex 兼容路线 C2）。
+%
+% 每个字体集登记 \CJKrmdefault / \CJKsfdefault / \CJKttdefault 三族与
+% zhsong、zhhei、zhfs、zhkai（以及该平台有的 zhli、zhyou、zhyahei、zhpf）
+% 字体族；\songti \heiti \fangsong \kaishu \lishu \youyuan \yahei \pingfang
+% 切换到对应族。字体名取自 ctex 各字体集在 XeTeX/LuaTeX 下的定义。
+%
+% 由 luatex-cn-ctex.sty 载入。选项：
+%   fontset = fandol | windows | mac | macnew | ubuntu | adobe | founder | none
+%   不给时按平台：Windows → windows，macOS → mac，其他 → fandol；
+%   所选字体集的宋体找不到时退回 fandol，再找不到就不设中文字体并警告。
+% 字体族在第一次用到时才载入（hori/luatex-cn-hori-cjkfont.sty）。
+
+\NeedsTeXFormat{LaTeX2e}
+\RequirePackage{expl3}
+\ProvidesExplPackage {luatex-cn-ctex-fontset} {2026/12/06} {0.4.6}
+  {ctex-compatible fontsets for horizontal Chinese typesetting}
+
+\msg_new:nnn { luatex-cn-ctex } { fontset-unknown }
+  { CTeX~fontset~`#1'~is~not~supported~by~luatex-cn;~`#2'~is~used~instead. }
+\msg_new:nnn { luatex-cn-ctex } { fontset-missing }
+  { Fonts~of~fontset~`#1'~are~not~installed;~`#2'~is~used~instead. }
+\msg_new:nnnn { luatex-cn-ctex } { fontset-none-found }
+  { No~Chinese~font~found;~Chinese~characters~may~be~missing. }
+  { Install~the~Fandol~fonts~(TeX~Live~package~`fandol')~or~set~one~with~
+    \iow_char:N\\setCJKmainfont. }
+
+\cs_new_protected:Npn \__luatexcn_fontset_family:nnn #1#2#3
+  { \luatexcn_cjk_define_family:nnn {#1} {#2} {#3} }
+
+% ---------------------------------------------------------------------------
+% 各字体集：\__luatexcn_fontset_<名>: 登记字体族；
+% \__luatexcn_fontset_probe_<名>: 给出该字体集宋体的字体名，用来判断是否安装
+% ---------------------------------------------------------------------------
+\cs_new:Npn \__luatexcn_fontset_probe_fandol: { FandolSong-Regular.otf }
+\cs_new_protected:Npn \__luatexcn_fontset_fandol:
+  {
+    \__luatexcn_fontset_family:nnn { rm }
+      { Extension = .otf , BoldFont = FandolSong-Bold , ItalicFont = FandolKai-Regular }
+      { FandolSong-Regular }
+    \__luatexcn_fontset_family:nnn { sf }
+      { Extension = .otf , BoldFont = FandolHei-Bold } { FandolHei-Regular }
+    \__luatexcn_fontset_family:nnn { tt } { Extension = .otf } { FandolFang-Regular }
+    \__luatexcn_fontset_family:nnn { zhsong }
+      { Extension = .otf , BoldFont = FandolSong-Bold } { FandolSong-Regular }
+    \__luatexcn_fontset_family:nnn { zhhei }
+      { Extension = .otf , BoldFont = FandolHei-Bold } { FandolHei-Regular }
+    \__luatexcn_fontset_family:nnn { zhfs } { Extension = .otf } { FandolFang-Regular }
+    \__luatexcn_fontset_family:nnn { zhkai } { Extension = .otf } { FandolKai-Regular }
+  }
+
+\cs_new:Npn \__luatexcn_fontset_probe_windows: { SimSun }
+\cs_new_protected:Npn \__luatexcn_fontset_windows:
+  {
+    \__luatexcn_fontset_family:nnn { rm }
+      { BoldFont = SimHei , ItalicFont = KaiTi } { SimSun }
+    \__luatexcn_fontset_family:nnn { sf }
+      { BoldFont = *~Bold } { Microsoft~YaHei }
+    \__luatexcn_fontset_family:nnn { tt } { } { FangSong }
+    \__luatexcn_fontset_family:nnn { zhsong } { } { SimSun }
+    \__luatexcn_fontset_family:nnn { zhhei } { } { SimHei }
+    \__luatexcn_fontset_family:nnn { zhfs } { } { FangSong }
+    \__luatexcn_fontset_family:nnn { zhkai } { } { KaiTi }
+    \__luatexcn_fontset_family:nnn { zhyahei }
+      { BoldFont = *~Bold } { Microsoft~YaHei }
+    \__luatexcn_fontset_family:nnn { zhli } { } { LiSu }
+    \__luatexcn_fontset_family:nnn { zhyou } { } { YouYuan }
+  }
+
+% macOS：系统自带的「宋体-简」「黑体-简」，其余按是否安装登记
+\cs_new:Npn \__luatexcn_fontset_probe_mac: { Songti~SC~Regular }
+\cs_new_protected:Npn \__luatexcn_fontset_mac:
+  {
+    \fontspec_font_if_exist:nTF { Kaiti~SC }
+      {
+        \__luatexcn_fontset_family:nnn { rm }
+          { BoldFont = Songti~SC~Bold , ItalicFont = Kaiti~SC ,
+            BoldItalicFont = Kaiti~SC~Bold }
+          { Songti~SC~Regular }
+        \__luatexcn_fontset_family:nnn { zhkai }
+          { BoldFont = Kaiti~SC~Bold } { Kaiti~SC }
+      }
+      {
+        \__luatexcn_fontset_family:nnn { rm }
+          { BoldFont = Songti~SC~Bold } { Songti~SC~Regular }
+      }
+    \__luatexcn_fontset_family:nnn { zhsong }
+      { BoldFont = Songti~SC~Bold } { Songti~SC~Regular }
+    \__luatexcn_fontset_family:nnn { zhhei }
+      { BoldFont = Heiti~SC~Medium } { Heiti~SC~Light }
+    \fontspec_font_if_exist:nTF { PingFang~SC }
+      {
+        \__luatexcn_fontset_family:nnn { sf } { } { PingFang~SC }
+        \__luatexcn_fontset_family:nnn { zhpf } { } { PingFang~SC }
+        \__luatexcn_fontset_family:nnn { zhyahei } { } { PingFang~SC }
+      }
+      {
+        \__luatexcn_fontset_family:nnn { sf }
+          { BoldFont = Heiti~SC~Medium } { Heiti~SC~Light }
+      }
+    \fontspec_font_if_exist:nTF { STFangsong }
+      {
+        \__luatexcn_fontset_family:nnn { tt } { } { STFangsong }
+        \__luatexcn_fontset_family:nnn { zhfs } { } { STFangsong }
+      }
+      { \__luatexcn_fontset_family:nnn { tt } { } { Heiti~SC~Light } }
+    \fontspec_font_if_exist:nT { Baoli~SC }
+      { \__luatexcn_fontset_family:nnn { zhli } { } { Baoli~SC } }
+    \fontspec_font_if_exist:nT { Yuanti~SC~Light }
+      {
+        \__luatexcn_fontset_family:nnn { zhyou }
+          { BoldFont = Yuanti~SC~Regular } { Yuanti~SC~Light }
+      }
+  }
+\cs_new_eq:NN \__luatexcn_fontset_probe_macnew: \__luatexcn_fontset_probe_mac:
+\cs_new_eq:NN \__luatexcn_fontset_macnew: \__luatexcn_fontset_mac:
+
+\cs_new:Npn \__luatexcn_fontset_probe_ubuntu: { Noto~Serif~CJK~SC }
+\cs_new_protected:Npn \__luatexcn_fontset_ubuntu:
+  {
+    \__luatexcn_fontset_family:nnn { rm }
+      { BoldFont = Noto~Serif~CJK~SC~Bold , ItalicFont = AR~PL~KaitiM~GB }
+      { Noto~Serif~CJK~SC }
+    \__luatexcn_fontset_family:nnn { sf }
+      { BoldFont = Noto~Sans~CJK~SC~Bold } { Noto~Sans~CJK~SC }
+    \fontspec_font_if_exist:nTF { FandolFang-Regular.otf }
+      {
+        \__luatexcn_fontset_family:nnn { tt } { } { FandolFang-Regular.otf }
+        \__luatexcn_fontset_family:nnn { zhfs } { } { FandolFang-Regular.otf }
+      }
+      {
+        \__luatexcn_fontset_family:nnn { tt } { } { Noto~Serif~CJK~SC }
+        \__luatexcn_fontset_family:nnn { zhfs } { } { Noto~Serif~CJK~SC }
+      }
+    \__luatexcn_fontset_family:nnn { zhsong }
+      { BoldFont = Noto~Serif~CJK~SC~Bold } { Noto~Serif~CJK~SC }
+    \__luatexcn_fontset_family:nnn { zhhei }
+      { BoldFont = Noto~Sans~CJK~SC~Bold } { Noto~Sans~CJK~SC }
+    \__luatexcn_fontset_family:nnn { zhkai } { } { AR~PL~KaitiM~GB }
+  }
+
+\cs_new:Npn \__luatexcn_fontset_probe_adobe: { AdobeSongStd-Light }
+\cs_new_protected:Npn \__luatexcn_fontset_adobe:
+  {
+    \__luatexcn_fontset_family:nnn { rm }
+      { BoldFont = AdobeHeitiStd-Regular , ItalicFont = AdobeKaitiStd-Regular }
+      { AdobeSongStd-Light }
+    \__luatexcn_fontset_family:nnn { sf } { } { AdobeHeitiStd-Regular }
+    \__luatexcn_fontset_family:nnn { tt } { } { AdobeFangsongStd-Regular }
+    \__luatexcn_fontset_family:nnn { zhsong } { } { AdobeSongStd-Light }
+    \__luatexcn_fontset_family:nnn { zhhei } { } { AdobeHeitiStd-Regular }
+    \__luatexcn_fontset_family:nnn { zhfs } { } { AdobeFangsongStd-Regular }
+    \__luatexcn_fontset_family:nnn { zhkai } { } { AdobeKaitiStd-Regular }
+  }
+
+\cs_new:Npn \__luatexcn_fontset_probe_founder: { FZShuSong-Z01 }
+\cs_new_protected:Npn \__luatexcn_fontset_founder:
+  {
+    \__luatexcn_fontset_family:nnn { rm }
+      { BoldFont = FZXiaoBiaoSong-B05 , ItalicFont = FZKai-Z03 } { FZShuSong-Z01 }
+    \__luatexcn_fontset_family:nnn { sf }
+      { BoldFont = FZHei-B01 } { FZXiHeiI-Z08 }
+    \__luatexcn_fontset_family:nnn { tt } { } { FZFangSong-Z02 }
+    \__luatexcn_fontset_family:nnn { zhsong }
+      { BoldFont = FZXiaoBiaoSong-B05 } { FZShuSong-Z01 }
+    \__luatexcn_fontset_family:nnn { zhhei } { } { FZHei-B01 }
+    \__luatexcn_fontset_family:nnn { zhkai } { } { FZKai-Z03 }
+    \__luatexcn_fontset_family:nnn { zhfs } { } { FZFangSong-Z02 }
+    \__luatexcn_fontset_family:nnn { zhli } { } { FZLiShu-S01 }
+    \__luatexcn_fontset_family:nnn { zhyou }
+      { BoldFont = FZZhunYuan-M02 } { FZXiYuan-M01 }
+  }
+
+\cs_new:Npn \__luatexcn_fontset_probe_none: { }
+\cs_new_protected:Npn \__luatexcn_fontset_none: { }
+
+% ---------------------------------------------------------------------------
+% 选用：#1 = 字体集名（空 = 按平台）
+% ---------------------------------------------------------------------------
+\tl_new:N \g_luatexcn_fontset_tl
+\cs_new_protected:Npn \luatexcn_fontset_use:n #1
+  {
+    \tl_gset:Ne \g_luatexcn_fontset_tl { \tl_trim_spaces:n {#1} }
+    % 不给 fontset 时按平台选（同 ctex）
+    \tl_if_empty:NT \g_luatexcn_fontset_tl
+      {
+        \lua_now:n
+          {
+            local~fs~=~(os.type~==~'windows')~and~'windows'
+              ~or~(os.name~==~'macosx')~and~'mac'~or~'fandol'
+            token.set_macro('g_luatexcn_fontset_tl',~fs,~'global')
+          }
+      }
+    \cs_if_exist:cF { __luatexcn_fontset_ \g_luatexcn_fontset_tl : }
+      {
+        \msg_warning:nnee { luatex-cn-ctex } { fontset-unknown }
+          { \g_luatexcn_fontset_tl } { fandol }
+        \tl_gset:Nn \g_luatexcn_fontset_tl { fandol }
+      }
+    \__luatexcn_fontset_try:e { \g_luatexcn_fontset_tl }
+  }
+\cs_new_protected:Npn \__luatexcn_fontset_try:n #1
+  {
+    \str_if_eq:nnTF {#1} { none }
+      { }
+      {
+        \exp_args:Ne \fontspec_font_if_exist:nTF { \use:c { __luatexcn_fontset_probe_ #1 : } }
+          { \use:c { __luatexcn_fontset_ #1 : } }
+          {
+            \str_if_eq:nnTF {#1} { fandol }
+              { \msg_warning:nn { luatex-cn-ctex } { fontset-none-found } }
+              {
+                \msg_warning:nnnn { luatex-cn-ctex } { fontset-missing } {#1} { fandol }
+                \tl_gset:Nn \g_luatexcn_fontset_tl { fandol }
+                \__luatexcn_fontset_try:n { fandol }
+              }
+          }
+      }
+  }
+\cs_generate_variant:Nn \__luatexcn_fontset_try:n { e }
+
+% ---------------------------------------------------------------------------
+% 字体切换命令（ctex 同名）：字体集里没有该族时，用时报错
+% ---------------------------------------------------------------------------
+\NewDocumentCommand \songti   { } { \CJKfamily { zhsong  } }
+\NewDocumentCommand \heiti    { } { \CJKfamily { zhhei   } }
+\NewDocumentCommand \fangsong { } { \CJKfamily { zhfs    } }
+\NewDocumentCommand \kaishu   { } { \CJKfamily { zhkai   } }
+\NewDocumentCommand \lishu    { } { \CJKfamily { zhli    } }
+\NewDocumentCommand \youyuan  { } { \CJKfamily { zhyou   } }
+\NewDocumentCommand \yahei    { } { \CJKfamily { zhyahei } }
+\NewDocumentCommand \pingfang { } { \CJKfamily { zhpf    } }
+
+\endinput

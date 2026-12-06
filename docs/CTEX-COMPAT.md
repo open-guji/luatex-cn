@@ -23,6 +23,8 @@ clreq 横排管道排中文。luatex-cn 不依赖 ctex.sty（也就不载入 lua
 |---|---|
 | `tex/luatex-cn.sty` | 入口：登记 ctex 同名包选项，收集后交给兼容层 |
 | `tex/ctex/luatex-cn-ctex.sty` | 兼容层：选项、`\ctexset` 键、名称、日期、数字、标题 |
+| `tex/ctex/luatex-cn-ctex-fontset.sty` | `fontset` 选项：各字体集的中文字体族，`\songti` 等 |
+| `tex/hori/luatex-cn-hori-cjkfont.sty` / `.lua` | 中西文字体分流：`\setCJKmainfont` 系列、`\CJKfamily` |
 
 - **标题**：`heading` 选项时载入 ctex 宏集里可单独使用的 `ctexheading.sty`，
   按 `scheme` 读入 ctex 的中文标题方案。方案文件会用到 ctex.sty 才有的几个
@@ -34,6 +36,27 @@ clreq 横排管道排中文。luatex-cn 不依赖 ctex.sty（也就不载入 lua
   不加中文取值（`test/zh_value_test.py` 豁免该键空间）。
 - **中文数字、日期**：依赖独立宏包 zhnumber（`\chinese`、`\zhnumber`、`\today`）。
 - **未实现的选项与键**：接受，发一次警告，不报错。
+
+### 中西文字体分流（C2）
+
+- 中文字体族与西文字体族各自独立，命令与 xeCJK / luatexja-fontspec 同名：
+  `\setCJKmainfont`、`\setCJKsansfont`、`\setCJKmonofont`、`\setCJKfamilyfont`、
+  `\newCJKfontfamily`、`\CJKfamily`、`\CJKfontspec`、`\addCJKfontfeatures`、
+  `\defaultCJKfontfeatures`、`\CJKrmdefault` 等。粗体、斜体、字号跟随 NFSS；
+  中文字体族跟随 `\rmfamily` / `\sffamily` / `\ttfamily`。
+- 做法同 luatexja：每次 `\selectfont` 算出当前中文字体的字体号写进属性；
+  `hyphenate` 回调里把中文类字符的字形改用该字体。这一步早于 luaotfload 的
+  整形，段落和 `\hbox` 都会经过，所以盒子、标题、页眉、目录里的中文也对。
+- 中文类字符：汉字（含各扩展区）、假名、谚文、注音、CJK 符号与全角字符，
+  以及共享标点表里的中文标点（含 “”‘’——…… 这些码位在通用区的）。
+  西文自带的半角字面（- / · –）和 •（列表符号）不换。
+- 字体族在第一次用到时才向 fontspec 申请，没用到的字体不载入。
+- `fontset`：fandol、windows、mac（同 macnew）、ubuntu、adobe、founder、none；
+  不给时按平台选（Windows → windows，macOS → mac，其余 → fandol），所选字体集
+  没装时退回 fandol 并警告。
+- **兼容旧的横排文档**：没显式设中文字体（`\setCJKmainfont`、`fontset=`）、而当前
+  字体本身就是中文字体（含「一」）时不换字体。过去横排文档直接
+  `\setmainfont{某中文字体}`，这样排出的结果不变。
 
 ## 测试：ctex 自己的测试集
 
@@ -49,40 +72,45 @@ python3 test/ctex_compat_test.py --keep          # 保留编译目录 test/ctex_
 - **编译**：PASS / FAIL / SKIP（直接测 ctex 内部宏包的用例不适用）。主指标。
 - **日志块相同**：l3build 写进日志的每个 `\TEST` 块与 ctex 的期望结果 `.tlg`
   比较。盒子日志必然不同；名称、中文数字、日期这类与引擎无关的块应当相同。
-- **缺字**：中西文字体分流（C2）之前，横排分支不会自动选中文字体，汉字缺字。
-  所以「能编译」暂时不等于「排出来对」。
+- **缺字**：日志里 "Missing character" 的个数。C2 之后能编译的用例只剩 punct
+  一个有缺字（繁体字，Fandol 字体本来就没有，ctex 用同一款字体也缺）。
 
 CI 里只报告、不失败；达到里程碑后用 `--min-pass N` 防倒退。
 
 ## 进度
 
+C2（中西文字体分流）完成时：**能编译 162 / 184**，日志块全部相同的 43 个；
+能编译的用例里只有 1 个有缺字（C1 时绝大多数汉字缺字）。字符级的字体选择由
+`test/cjkfont_test.py` 逐字断言。
+
 C0 + C1 完成时（ctex-kit `a296047e27`）：**能编译 150 / 184**，另有 13 个不适用；
 日志块与 ctex 全部相同的 39 个。改动前为 4 / 184。
+
+下表为 C2 完成时的分类结果：
 
 | 类别 | 通过 | 失败 | 不适用 | 失败原因 / 所属阶段 |
 |---|---|---|---|---|
 | 标题 heading | 53 | 1 | 0 | `\zihao`（C3） |
-| 基础 basic 与其他常规文档 | 36 | 1 | 0 | `\songti`（C2）、`\zihao`（C3） |
+| 基础 basic 与其他常规文档 | 36 | 1 | 0 | `\zihao`（C3） |
+| 字体 fonts | 12 | 2 | 1 | 分区备用字体 AlternateFont（C2 余项）；ctex 的 macOS 内部判断 |
 | 名称、数字、日期 | 9 | 0 | 0 | |
-| `\ctexset` | 8 | 0 | 0 | |
+| `\ctexset` | 8 | 1 | 0 | `\ziju`、`\CTEXsetfont`（C3） |
 | 页眉 header / fancyhdr | 8 | 0 | 0 | |
 | 目录 toc | 7 | 0 | 0 | |
+| 标点与间距 | 7 | 2 | 0 | `\ltjsetparameter`（C6） |
 | hyperref | 6 | 0 | 0 | |
-| beamer | 3 | 0 | 0 | |
 | 第三方宏包 | 4 | 1 | 2 | koma-script 调 ctex 内部命令 |
-| 标点与间距 | 6 | 3 | 0 | `\ltjsetparameter`（C6）、`\setCJKfamilyfont`（C2） |
+| beamer | 3 | 0 | 0 | |
 | 字号 fontsize / zihao | 8 | 14 | 3 | `\zihao`、`\ziju`（C3） |
-| 字体 fonts | 1 | 14 | 1 | `\setCJKmainfont`、`\songti` 等（C2） |
 | ctex 内部机制 | 1 | 0 | 4 | 不适用 |
 | 论文模板（contrib） | 0 | 0 | 3 | 类文件内部载入 ctex（C5） |
 
-能编译的 150 个里，没有缺字的 52 个（不含汉字或汉字只出现在日志里）。
 
 ## 尚未实现
 
 | 功能 | 阶段 |
 |---|---|
-| 中西文字体分流、`fontset`、`\setCJKmainfont`、`\songti` 等 | C2 |
+| AlternateFont / `declarecharrange` / `\ctexset{fontset=}` | C2 余项 |
 | `zihao`、`\zihao`、`linespread`、`\ziju`、`\ccwd` 实测 | C3 |
 | `punct`、`space`、`CJKecglue` | C5 |
 | thuthesis、pkuthss、elegantbook 等内部载入 ctex 的模板 | C5 |

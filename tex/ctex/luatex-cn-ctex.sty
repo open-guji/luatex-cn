@@ -1,0 +1,343 @@
+% Copyright 2026 Open-Guji (https://github.com/open-guji)
+%
+% Licensed under the Apache License, Version 2.0 (the "License");
+% you may not use this file except in compliance with the License.
+% You may obtain a copy of the License at
+%
+%     http://www.apache.org/licenses/LICENSE-2.0
+%
+% Unless required by applicable law or agreed to in writing, software
+% distributed under the License is distributed on an "AS IS" BASIS,
+% WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+% See the License for the specific language governing permissions and
+% limitations under the License.
+
+% luatex-cn-ctex.sty — 横排分支的 ctex 兼容层（C1 接口骨架）。
+%
+% 目标：现有 ctex 文档把 \usepackage[...]{ctex} 换成
+% \usepackage[...]{luatex-cn} 就能用 lualatex 编译；ctexart / ctexrep /
+% ctexbook 换成 article / report / book 再加 \usepackage[heading]{luatex-cn}。
+% 不依赖 ctex.sty（也就不载入 luatexja），只复用 ctex 宏集里可单独载入的
+% ctexheading.sty 排标题，以及独立宏包 zhnumber。
+%
+% 本文件由 luatex-cn.sty 的横排分支载入，不单独使用。选项由入口收集在
+% \g_luatexcn_ctex_options_tl（与 ctex 同名的键，见 luatex-cn.sty）。
+%
+% 已实现：heading / scheme / sub3section / sub4section 选项；\ctexset 的
+% 名称键（contentsname 等）、today、autoindent；\today（zhnumber）、
+% \chinese、\CTEXnumber、\CTEXdigits、\CTeX；标题（ctexheading）。
+% 已接受但未实现（发警告，不报错）：fontset、zihao、linespread、punct、
+% space 等，分别在路线图 C2（字体）、C3（字号版式）、C5（标点）实现。
+% 设计与进度：docs/CTEX-COMPAT.md
+
+\NeedsTeXFormat{LaTeX2e}
+\RequirePackage{expl3}
+\ProvidesExplPackage {luatex-cn-ctex} {2026/12/06} {0.4.6}
+  {ctex-compatible interface for horizontal Chinese typesetting}
+
+% ============================================================================
+% 消息
+% ============================================================================
+\msg_new:nnnn { luatex-cn-ctex } { option-not-implemented }
+  { ctex~option~`#1'~is~accepted~but~not~implemented~yet;~it~has~no~effect. }
+  { See~docs/CTEX-COMPAT.md~in~luatex-cn~for~the~roadmap. }
+\msg_new:nnnn { luatex-cn-ctex } { key-not-implemented }
+  { \iow_char:N \\ctexset~key~`#1'~is~accepted~but~not~implemented~yet;~
+    it~has~no~effect. }
+  { See~docs/CTEX-COMPAT.md~in~luatex-cn~for~the~roadmap. }
+\msg_new:nnn { luatex-cn-ctex } { gbk }
+  { Option~`GBK'~is~only~meaningful~under~pdfLaTeX;~UTF-8~is~used. }
+\msg_new:nnn { luatex-cn-ctex } { deprecated-option }
+  { ctex~option~`#1'~is~deprecated;~use~`#2'~instead. }
+\msg_new:nnnn { luatex-cn-ctex } { today-undef }
+  { Today~format~`#1'~is~undefined. }
+  { Available~today~formats~are~`old',~`small',~and~`big'. }
+
+% 未实现的选项 / 键只警告一次（同一个键在文档里反复设置时不刷屏）
+\prop_new:N \g__luatexcn_ctex_warned_prop
+\cs_new_protected:Npn \__luatexcn_ctex_warn_once:nn #1#2
+  {
+    \prop_if_in:NnF \g__luatexcn_ctex_warned_prop { #1 / #2 }
+      {
+        \prop_gput:Nnn \g__luatexcn_ctex_warned_prop { #1 / #2 } { }
+        \msg_warning:nnn { luatex-cn-ctex } { #1 } { #2 }
+      }
+  }
+\cs_generate_variant:Nn \__luatexcn_ctex_warn_once:nn { nV }
+
+% ============================================================================
+% 包选项（与 ctex 同名）
+% ============================================================================
+\bool_new:N \l__luatexcn_ctex_heading_bool
+\tl_new:N \l__luatexcn_ctex_scheme_tl
+\tl_set:Nn \l__luatexcn_ctex_scheme_tl { chinese }
+\clist_new:N \l__luatexcn_ctex_heading_opts_clist
+
+\keys_define:nn { luatexcn / ctex / option }
+  {
+    heading .bool_set:N = \l__luatexcn_ctex_heading_bool ,
+    scheme .choices:nn = { chinese , plain }
+      { \tl_set:Nn \l__luatexcn_ctex_scheme_tl { #1 } } ,
+    scheme .default:n = { chinese } ,
+    cap   .code:n = { \keys_set:nn { luatexcn / ctex / option } { scheme = chinese } } ,
+    nocap .code:n = { \keys_set:nn { luatexcn / ctex / option } { scheme = plain } } ,
+    sub3section .code:n =
+      { \clist_put_right:Nn \l__luatexcn_ctex_heading_opts_clist { sub3section } } ,
+    sub4section .code:n =
+      { \clist_put_right:Nn \l__luatexcn_ctex_heading_opts_clist { sub4section } } ,
+    UTF8 .code:n = { } ,
+    GBK  .code:n = { \msg_warning:nn { luatex-cn-ctex } { gbk } } ,
+    % ctex 的引擎 / 映射选项：luatex-cn 只跑 LuaTeX，没有可选的
+    engine .code:n = { } ,
+    zhmap .code:n = { } ,
+    nozhmap .code:n = { } ,
+    % 文档类字号选项：ctex 见到它们就不按号数重排 \normalsize。
+    % 本层目前从不改 \normalsize（zihao 待 C3），故无事可做
+    8pt .code:n = { } ,  9pt .code:n = { } , 10pt .code:n = { } ,
+    11pt .code:n = { } , 12pt .code:n = { } , 14pt .code:n = { } ,
+    17pt .code:n = { } , 20pt .code:n = { } , 25pt .code:n = { } ,
+    30pt .code:n = { } , 36pt .code:n = { } , 48pt .code:n = { } ,
+    60pt .code:n = { } ,
+    fancyhdr .code:n =
+      {
+        \msg_warning:nnnn { luatex-cn-ctex } { deprecated-option }
+          { fancyhdr } { \iow_char:N \\usepackage\{fancyhdr\} }
+        \AtEndOfPackage { \RequirePackage { fancyhdr } }
+      } ,
+    unknown .code:n =
+      { \__luatexcn_ctex_warn_once:nV { option-not-implemented } \l_keys_key_str } ,
+  }
+
+% 中文取值（heading=是 等，issue #85）
+\RequirePackage{shared/luatex-cn-zh-values}
+\luatexcn_zh_values_enable:nn { luatexcn / ctex / option } { heading , scheme }
+
+% 入口 luatex-cn.sty 收集的选项
+\tl_if_exist:NT \g_luatexcn_ctex_options_tl
+  { \keys_set:nV { luatexcn / ctex / option } \g_luatexcn_ctex_options_tl }
+
+% ============================================================================
+% ctexheading 期望的 ctex 内核接口
+% ----------------------------------------------------------------------------
+% ctexheading.sty 在 scheme=chinese 时读入 ctex-scheme-chinese-*.def，后者
+% 会用到 ctex.sty 才有的几个变量和 \ctexset 键（today、autoindent）。我们
+% 不载入 ctex.sty，就在这里提供它们（用 ctex 的名字，否则方案文件找不到）。
+% ctex 升级若改了这些名字，test/ctex_compat_test.py 的 heading 用例会报错。
+% ============================================================================
+\tl_if_exist:NF \g__ctex_encoding_tl { \tl_new:N \g__ctex_encoding_tl }
+\tl_gset:Nn \g__ctex_encoding_tl { UTF8 }
+% 2 = 不按号数重排 \normalsize（zihao 待 C3）。方案文件只在 <= -1 时改它
+\int_if_exist:NF \g__ctex_font_size_int { \int_new:N \g__ctex_font_size_int }
+\int_gset:Nn \g__ctex_font_size_int { 2 }
+% 行距倍数（linespread 待 C3）。NaN = 未设置
+\fp_if_exist:NF \l__ctex_line_spread_fp { \fp_new:N \l__ctex_line_spread_fp }
+\fp_set_eq:NN \l__ctex_line_spread_fp \c_nan_fp
+% 用户没碰过 autoindent 时，方案文件会设 autoindent = true
+\cs_if_exist:NF \ctex_if_autoindent_touched:F
+  { \cs_new_eq:NN \ctex_if_autoindent_touched:F \use:n }
+
+% \ccwd：当前汉字宽度。ctex 按字体实测；这里先取 1em（中文字体字面方正，
+% 等于字号），每次换字体时更新。字体分流（C2）后改为实测
+\dim_if_exist:NF \ccwd { \dim_new:N \ccwd }
+\cs_new_protected:Npn \__luatexcn_ctex_update_ccwd:
+  { \dim_set:Nn \ccwd { 1em } }
+\hook_gput_code:nnn { selectfont } { luatexcn-ctex }
+  { \__luatexcn_ctex_update_ccwd: }
+
+% ============================================================================
+% \ctexset 键（ctex 键空间：与 ctexheading 共用，故用 ctex 的名字）
+% ============================================================================
+
+% ---- 名称 -------------------------------------------------------------------
+\tl_if_exist:NF \proofname
+  {
+    \tl_new:N \proofname
+    \tl_set:Nn \proofname { Proof }
+  }
+\keys_define:nn { ctex }
+  {
+    contentsname   .tl_set:N = \contentsname ,
+    listfigurename .tl_set:N = \listfigurename ,
+    listtablename  .tl_set:N = \listtablename ,
+    figurename     .tl_set:N = \figurename ,
+    tablename      .tl_set:N = \tablename ,
+    abstractname   .tl_set:N = \abstractname ,
+    indexname      .tl_set:N = \indexname ,
+    appendixname   .tl_set:N = \appendixname ,
+    proofname      .tl_set:N = \proofname ,
+  }
+% beamer（translator）有 \insertcontinuationtext；book/report 有 \bibname；
+% article 只有 \refname。与 ctex 相同的取舍
+\tl_if_exist:NTF \insertcontinuationtext
+  {
+    \keys_define:nn { ctex }
+      {
+        algorithmname .tl_set:N = \algorithmname ,
+        bibname       .tl_set:N = \bibname ,
+        refname       .tl_set:N = \refname ,
+        continuation  .tl_set:N = \insertcontinuationtext ,
+      }
+  }
+  {
+    \tl_if_exist:NTF \bibname
+      { \keys_define:nn { ctex } { bibname .tl_set:N = \bibname } }
+      {
+        \tl_if_exist:NTF \refname
+          { \keys_define:nn { ctex } { bibname .tl_set:N = \refname } }
+          {
+            \tl_if_exist:NF \ctexbibname { \tl_new:N \ctexbibname }
+            \keys_define:nn { ctex } { bibname .tl_set:N = \ctexbibname }
+          }
+      }
+  }
+
+% ---- 中文数字与日期（zhnumber） ---------------------------------------------
+\PassOptionsToPackage { encoding = UTF8 } { zhnumber }
+\RequirePackage { zhnumber }
+\cs_if_exist:NF \chinese { \cs_new:Npn \chinese { \zhnum_counter:n } }
+\cs_if_exist:NF \@chinese { \cs_new_eq:NN \@chinese \@zhnum }
+\cs_if_exist:NF \Chinese { \cs_new_eq:NN \Chinese \chinese }
+\cs_if_exist:NF \CTEXcounter { \cs_new_eq:NN \CTEXcounter \use_none:n }
+\NewDocumentCommand \CTEXnumber { m m }
+  { \protected@edef #1 { \zhnumber {#2} } }
+\NewDocumentCommand \CTEXdigits { m m }
+  { \protected@edef #1 { \zhdigits {#2} } }
+\hook_gput_code:nnn { package / enumitem / after } { luatexcn-ctex }
+  {
+    \cs_if_free:NF \AddEnumerateCounter
+      {
+        \AddEnumerateCounter * { \zhnum }   { \@zhnum }   { 1 }
+        \AddEnumerateCounter * { \zhdig }   { \@zhdig }   { 1 }
+        \AddEnumerateCounter * { \chinese } { \@chinese } { 1 }
+      }
+  }
+
+\cs_new_eq:NN \__luatexcn_ctex_today_old: \today
+\keys_define:nn { ctex }
+  {
+    today .choice: ,
+    today / old .code:n =
+      { \cs_set_eq:NN \today \__luatexcn_ctex_today_old: } ,
+    today / small .code:n =
+      {
+        \cs_set_eq:NN \today \zhtoday
+        \zhnumsetup { time = Arabic }
+      } ,
+    today / big .code:n =
+      {
+        \cs_set_eq:NN \today \zhtoday
+        \zhnumsetup { time = Chinese }
+      } ,
+    today / unknown .code:n =
+      { \msg_error:nnn { luatex-cn-ctex } { today-undef } {#1} } ,
+  }
+
+% ---- 段首缩进：映射到横排管道的 paragraph-indent -----------------------------
+% ctex：true = 2 字，false = 不改 \parindent，纯数字 = 若干字，带单位 = 原样
+\cs_new_protected:Npn \__luatexcn_ctex_set_indent:n #1
+  {
+    \keys_set:nn { luatexcn / hori } { paragraph-indent = {#1} }
+    % 导言区由横排管道在 \begin{document} 处应用；正文中设置时立即生效
+    \tl_if_eq:nnF {#1} { keep }
+      {
+        \cs_if_eq:NNT \@onlypreamble \@notprerr
+          { \dim_set:Nn \parindent {#1} }
+      }
+  }
+\keys_define:nn { ctex }
+  {
+    autoindent .choice: ,
+    autoindent .default:n = { true } ,
+    autoindent / true .code:n = { \__luatexcn_ctex_set_indent:n { 2 \ccwd } } ,
+    autoindent / false .code:n = { \__luatexcn_ctex_set_indent:n { keep } } ,
+    autoindent / unknown .code:n =
+      {
+        \regex_match:nnTF { \A\s*[+\-]?(\d+\.?\d*|\.\d+)\s*\Z } {#1}
+          { \__luatexcn_ctex_set_indent:n { #1 \ccwd } }
+          { \__luatexcn_ctex_set_indent:n {#1} }
+      } ,
+  }
+
+% ---- 已接受、尚未实现的 \ctexset 键 -----------------------------------------
+\clist_map_inline:nn
+  {
+    linestretch , captiondelimiter , fontset , punct , space , CJKecglue ,
+    clearalternatefont , resetalternatefont , declarecharrange
+  }
+  {
+    \keys_define:nn { ctex }
+      {
+        #1 .code:n =
+          { \__luatexcn_ctex_warn_once:nn { key-not-implemented } {#1} }
+      }
+  }
+
+% ============================================================================
+% \CTeX 标志
+% ============================================================================
+\NewDocumentCommand \CTeX { } { C \TeX }
+\hook_gput_code:nnn { package / hyperref / after } { luatexcn-ctex }
+  { \pdfstringdefDisableCommands { \tl_set:Nn \CTeX { CTeX } } }
+
+% ============================================================================
+% 标题（heading 选项）：复用 ctex 宏集里可单独载入的 ctexheading.sty
+% ----------------------------------------------------------------------------
+% ctexheading 自己定义 \ctexset，并按 scheme 读入 ctex 的方案文件
+% （中文标题格式、中文名称、today = small）。它不载入 ctex.sty、ctex 引擎
+% 文件或 luatexja，不会与横排管道冲突。
+% ============================================================================
+\bool_if:NTF \l__luatexcn_ctex_heading_bool
+  {
+    \exp_args:Ne \PassOptionsToPackage
+      {
+        scheme = \l__luatexcn_ctex_scheme_tl
+        \clist_if_empty:NF \l__luatexcn_ctex_heading_opts_clist
+          { , \clist_use:Nn \l__luatexcn_ctex_heading_opts_clist { , } }
+      }
+      { ctexheading }
+    \RequirePackage { ctexheading }
+  }
+  {
+    \clist_if_empty:NF \l__luatexcn_ctex_heading_opts_clist
+      {
+        \clist_map_inline:Nn \l__luatexcn_ctex_heading_opts_clist
+          { \__luatexcn_ctex_warn_once:nn { option-not-implemented } { #1~(needs~heading) } }
+      }
+    \cs_if_exist:NF \ctexset
+      { \NewDocumentCommand \ctexset { } { \keys_set:nn { ctex } } }
+  }
+
+% ============================================================================
+% scheme = chinese：中文名称、中文日期、首段缩进（与 ctex 的中文方案一致）
+% 有 heading 时 ctexheading 的方案文件已做过一遍；这里再做一遍不改变结果，
+% 且保证没有 heading 时也一样。
+% ============================================================================
+\str_if_eq:VnT \l__luatexcn_ctex_scheme_tl { chinese }
+  {
+    \keys_set_known:nn { ctex }
+      {
+        contentsname   = 目录 ,
+        listfigurename = 插图 ,
+        listtablename  = 表格 ,
+        figurename     = 图 ,
+        tablename      = 表 ,
+        abstractname   = 摘要 ,
+        indexname      = 索引 ,
+        bibname        = 参考文献 ,
+        appendixname   = 附录 ,
+        proofname      = 证明 ,
+        algorithmname  = 算法 ,
+        refname        = 参考文献 ,
+        continuation   = （续） ,
+      }
+    \keys_set:nn { ctex } { today = small }
+    % ctex 的中文方案在标准类下载入 indentfirst（中文首段也缩进）
+    \clist_map_inline:nn { article , book , report }
+      {
+        \@ifclassloaded {#1}
+          { \clist_map_break:n { \RequirePackage { indentfirst } } }
+          { }
+      }
+  }
+
+\endinput

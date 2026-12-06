@@ -77,6 +77,10 @@ jobs:
             l3packages
             pgf
             xcolor
+            # 横排分支的 ctex 兼容层：\chinese / \today 用 zhnumber，
+            # 中文方案载入 indentfirst（tools）
+            zhnumber
+            tools
 
       # CTAN 镜像抽风时 tlmgr install 会整批下载失败，而 setup-texlive-action 仍把
       # 这份装了一半的 TeX Live 按主键存进 Actions cache；之后每次运行命中主键就跳过
@@ -86,8 +90,8 @@ jobs:
       # 不再需要手工删缓存。补装后再验一次，仍缺包才判失败。
       - name: Verify / repair TeX Live packages
         env:
-          REQUIRED_STY: xcolor.sty fontspec.sty pgf.sty luatexbase.sty ctablestack.sty enumitem.sty environ.sty trimspaces.sty eso-pic.sty xkeyval.sty etoolbox.sty geometry.sty iftex.sty graphicx.sty
-          REPAIR_PKGS: latex-bin luatex luaotfload luatexbase ctablestack fontspec iftex geometry graphics enumitem environ trimspaces eso-pic xkeyval etoolbox l3kernel l3packages pgf xcolor
+          REQUIRED_STY: zhnumber.sty indentfirst.sty xcolor.sty fontspec.sty pgf.sty luatexbase.sty ctablestack.sty enumitem.sty environ.sty trimspaces.sty eso-pic.sty xkeyval.sty etoolbox.sty geometry.sty iftex.sty graphicx.sty
+          REPAIR_PKGS: zhnumber tools latex-bin luatex luaotfload luatexbase ctablestack fontspec iftex geometry graphics enumitem environ trimspaces eso-pic xkeyval etoolbox l3kernel l3packages pgf xcolor
         run: |
           missing() {
             for f in $REQUIRED_STY; do
@@ -247,3 +251,70 @@ jobs:
         # 不依赖基线图像的自校验：wiki 参数标注图里每个尺寸「量出来的值 = 参数设定值」，
         # 以及格宽、格高的推导公式（issue #195）。只断言不出图。
         run: python3 scripts/build/build_figures.py --check
+
+  # ctex 兼容性（docs/CTEX-COMPAT.md）：ctex 自己的测试集改写导入行后用 lualatex
+  # 编译，打印通过表。路线图早期只报告进度、不卡 PR；达到里程碑后加 --min-pass。
+  ctex-compat:
+    runs-on: ubuntu-latest
+    needs: unit-test
+    continue-on-error: true
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Install TeX Live
+        uses: TeX-Live/setup-texlive-action@v4
+        with:
+          cache: true
+          packages: |
+            scheme-basic
+            latex-bin
+            luatex
+            luaotfload
+            luatexbase
+            ctablestack
+            fontspec
+            iftex
+            l3kernel
+            l3packages
+            l3build
+            ctex
+            zhnumber
+            cjk
+            tools
+            amsmath
+            amscls
+            amsfonts
+            lm
+            hyperref
+            beamer
+            translator
+            caption
+            cleveref
+            enumitem
+            fancyhdr
+            geometry
+            graphics
+            xcolor
+            pgf
+            titlesec
+            tocloft
+            etoolbox
+            koma-script
+            ulem
+            url
+            epstopdf-pkg
+            firstaid
+
+      - name: Link luatex-cn into TEXMFHOME
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/ci-texmf/tex/lualatex"
+          ln -s "$GITHUB_WORKSPACE/tex" "$GITHUB_WORKSPACE/ci-texmf/tex/lualatex/luatex-cn"
+          echo "TEXMFHOME=$GITHUB_WORKSPACE/ci-texmf" >> "$GITHUB_ENV"
+
+      - name: Run ctex compatibility report
+        # 先串行建好 luaotfload 字体数据库，免得并行编译同时重扫
+        run: |
+          luaotfload-tool --update
+          python3 test/ctex_compat_test.py --json ctex-compat.json | tee ctex-compat.md
+          cat ctex-compat.md >> "$GITHUB_STEP_SUMMARY"

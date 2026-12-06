@@ -490,6 +490,10 @@ def check_indent(workdir):
     fails = 0
     print("autoindent：段首缩进")
     for i, (desc, pre, want) in enumerate(INDENT_CASES):
+        if "parskip" in pre and subprocess.run(
+                ["kpsewhich", "parskip.sty"], capture_output=True).returncode != 0:
+            print(f"  [SKIP]  {desc}：没装 parskip 宏包")
+            continue
         src = ("\\documentclass{article}\n" + pre + "\n\\begin{document}\n"
                "\\typeout{VAL parindent=\\the\\parindent}"
                "\\typeout{VAL ccwd=\\the\\dimexpr 2\\ccwd\\relax}\n甲乙\n\\end{document}\n")

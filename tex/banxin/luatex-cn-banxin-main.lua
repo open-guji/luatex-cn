@@ -72,6 +72,35 @@ local function store_middle_section_box(box_num)
     end
 end
 
+--- Pre-rendered middle-section boxes for \chapter / \章节标记 titles, keyed by title.
+-- A title switched mid-body must be typeset like the static one (TextBox pipeline,
+-- markup such as \夹注 allowed); the render stage picks the box by page title.
+local function clear_middle_title_boxes()
+    _G.banxin = _G.banxin or {}
+    _G.banxin.middle_section_title_boxes = {}
+end
+
+local function chapter_title_count()
+    return #(_G.chapter_registry or {})
+end
+
+--- Put chapter title #i into \l__luatexcn_banxin_chapter_title_tl (TeX source, not expanded)
+local function load_chapter_title(i)
+    local t = (_G.chapter_registry or {})[i] or ""
+    local seen = _G.banxin.middle_section_title_boxes or {}
+    if seen[t] then t = "" end            -- same title already typeset
+    -- the registry keeps \luaescapestring'd source: control sequences arrive as "\\cs"
+    token.set_macro("l__luatexcn_banxin_chapter_title_tl", (t:gsub("\\\\", "\\")))
+end
+
+local function store_middle_title_box(i, box_num)
+    local t = (_G.chapter_registry or {})[i]
+    local box = tex.box[box_num]
+    if t and box then
+        _G.banxin.middle_section_title_boxes[t] = node.copy_list(box)
+    end
+end
+
 --- Store pre-rendered lower section box from TeX
 -- @param box_num (number) TeX box register number
 local function store_lower_section_box(box_num)
@@ -398,6 +427,9 @@ function banxin_main.render(head, layout_map, params, context, engine_ctx, page_
     for _, col_layout in pairs(page_layout) do
         p_head = render_banxin.draw_from_layout(p_head, col_layout, {
             middle_section_text = middle_section_text,
+            -- A \chapter / \章节标记 marker changed the middle text: the box
+            -- pre-rendered from the static text no longer applies.
+            middle_section_changed = middle_section_text ~= bp.middle_section_text,
             page_number = page_number,
             explicit_page_number = explicit_page_number,
         })
@@ -470,6 +502,10 @@ local banxin_plugin = {
     setup = banxin_setup,
     store_upper_section_box = store_upper_section_box,
     store_middle_section_box = store_middle_section_box,
+    clear_middle_title_boxes = clear_middle_title_boxes,
+    chapter_title_count = chapter_title_count,
+    load_chapter_title = load_chapter_title,
+    store_middle_title_box = store_middle_title_box,
     store_lower_section_box = store_lower_section_box,
 }
 

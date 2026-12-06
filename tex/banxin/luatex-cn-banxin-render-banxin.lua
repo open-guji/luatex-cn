@@ -781,7 +781,7 @@ end
 -- and resolves runtime content (page number, middle section text) at render time.
 -- @param p_head (node) Node list head
 -- @param layout (table) Pre-calculated layout from banxin-layout module
--- @param runtime (table) Runtime content { middle_section_text, page_number }
+-- @param runtime (table) Runtime content { middle_section_text, middle_section_changed, page_number }
 -- @return (node) Updated node list head
 local function draw_from_layout(p_head, layout, runtime)
     local col = layout.column
@@ -849,6 +849,11 @@ local function draw_from_layout(p_head, layout, runtime)
             end
         elseif element.type == "middle_section" then
             local middle_box = _G.banxin and _G.banxin.middle_section_box
+            if runtime.middle_section_changed then
+                -- title switched by \chapter / \章节标记: use that title's pre-rendered box
+                local boxes = _G.banxin and _G.banxin.middle_section_title_boxes
+                middle_box = boxes and boxes[runtime.middle_section_text]
+            end
             if middle_box then
                 p_head = render_pre_rendered_box(p_head, element, middle_box)
             else

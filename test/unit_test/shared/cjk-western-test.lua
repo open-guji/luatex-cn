@@ -67,4 +67,20 @@ test_utils.run_test("GLUE: clreq 1/4em，可挤 1/8、拉 1/2", function()
     test_utils.assert_eq(cw.GLUE.stretch, 0.25)
 end)
 
+-- 半角括号与西文点号：( [ ` 前、) ] , . : ; ! ? % ' " 后与汉字相邻时加间距
+test_utils.run_test("takes_ascii_punct_spacing: brackets and points", function()
+    local H = 0x4E2D  -- 中
+    test_utils.assert_eq(cw.takes_ascii_punct_spacing(H, 0x28), true)   -- 中(
+    test_utils.assert_eq(cw.takes_ascii_punct_spacing(0x29, H), true)   -- )中
+    test_utils.assert_eq(cw.takes_ascii_punct_spacing(0x2C, H), true)   -- ,中
+    test_utils.assert_eq(cw.takes_ascii_punct_spacing(0x25, H), true)   -- %中
+    test_utils.assert_eq(cw.takes_ascii_punct_spacing(0x28, H), false)  -- (中
+    test_utils.assert_eq(cw.takes_ascii_punct_spacing(H, 0x29), false)  -- 中)
+    test_utils.assert_eq(cw.takes_ascii_punct_spacing(H, 0x2C), false)  -- 中,
+    test_utils.assert_eq(cw.takes_ascii_punct_spacing(H, 0x2B), false)  -- 中+
+    test_utils.assert_eq(cw.takes_ascii_punct_spacing(0x2B, H), false)  -- +中
+    -- 中文点号一侧不加：，( 
+    test_utils.assert_eq(cw.takes_ascii_punct_spacing(0xFF0C, 0x28), false)
+end)
+
 print("\nAll shared/cjk-western-test tests passed!")

@@ -261,6 +261,7 @@ python3 test/cjkfont_test.py
 # 的各级字号与行距、\zihao 号数、\ziju 字距，数值对照 ctex；\ltjsetparameter 的
 # kanjiskip / xkanjiskip 与 \ctexset{experiment/CJKecglue} 实测字间距；
 # punct：quanjiao / banjiao / kaiming / CCT / plain 下「甲，乙」等的实测宽度；
+# autoindent：导言区 \parindent=0（parskip）保留、autoindent=false 不改，同 ctex；
 # 「加一行」：\documentclass 前 \RequirePackage{luatex-cn} 后 ctexart / ctexbook /
 # \usepackage{ctex} 的选项生效）。
 python3 test/ctex_option_test.py

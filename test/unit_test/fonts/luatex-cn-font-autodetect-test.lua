@@ -271,6 +271,47 @@ test_utils.run_test("prepare_family: alias member missing raises with download h
     end)
 end)
 
+test_utils.run_test("prepare_family: optional alias member (Jigmo3) used when present", function()
+    with_family_mocks({
+        name_lookup = function(n) return n == "Jigmo" end,
+        file_exists = function(p) return p == "./fonts/Jigmo2.ttf" or p == "./fonts/Jigmo3.ttf" end,
+    }, function(captured)
+        local resolved = fontdetect.prepare_family("famchain", "Jigmo")
+        test_utils.assert_eq(#resolved, 3)
+        test_utils.assert_eq(resolved[3].value, "./fonts/Jigmo3.ttf")
+    end)
+end)
+
+test_utils.run_test("prepare_family: optional alias member missing only warns", function()
+    local warned
+    local org_warn = fontdetect._internal.warn
+    fontdetect._internal.warn = function(msg) warned = msg end
+    with_family_mocks({
+        name_lookup = function(n) return n == "Jigmo" end,
+        file_exists = function(p) return p == "./fonts/Jigmo2.ttf" end,
+    }, function()
+        local ok, resolved = pcall(fontdetect.prepare_family, "famchain", "Jigmo")
+        fontdetect._internal.warn = org_warn
+        test_utils.assert_eq(ok, true)
+        test_utils.assert_eq(#resolved, 2)
+        test_utils.assert_match(tostring(warned), "Jigmo3%.ttf")
+    end)
+end)
+
+test_utils.run_test("prepare_family: alias inside a list expands, duplicates dropped", function()
+    with_family_mocks({
+        name_lookup = function(n) return n == "TW-Kai" or n == "Jigmo" end,
+        file_exists = function(p) return p == "./fonts/Jigmo2.ttf" or p == "./fonts/Jigmo3.ttf" end,
+    }, function()
+        local resolved = fontdetect.prepare_family("famchain", "TW-Kai, Jigmo, Jigmo2.ttf")
+        test_utils.assert_eq(#resolved, 4)
+        test_utils.assert_eq(resolved[1].value, "TW-Kai")
+        test_utils.assert_eq(resolved[2].value, "Jigmo")
+        test_utils.assert_eq(resolved[3].value, "./fonts/Jigmo2.ttf")
+        test_utils.assert_eq(resolved[4].value, "./fonts/Jigmo3.ttf")
+    end)
+end)
+
 test_utils.run_test("prepare_family: file main gets Path dir, name fallback", function()
     with_family_mocks({
         file_exists = function(p) return p == "fonts/My.ttf" end,

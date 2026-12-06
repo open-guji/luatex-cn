@@ -5,7 +5,8 @@
   "aliases": {
     "Jigmo": [
       "Jigmo.ttf",
-      "Jigmo2.ttf"
+      "Jigmo2.ttf",
+      "Jigmo3.ttf"
     ]
   },
   "fonts": [
@@ -124,6 +125,28 @@
         "regression-test"
       ],
       "comment": "complete/font.tex 字体族回退链第 3 层"
+    },
+    {
+      "name": "Jigmo3",
+      "file": "Jigmo3.ttf",
+      "family": "Jigmo3",
+      "font_version": "20250912",
+      "format": "ttf",
+      "size": 7491948,
+      "sha256": "815b18c1c670103723fe743090559208fdea47dc587ecb057a5a4721ee8dfeff",
+      "license": "CC0-1.0",
+      "origin": "https://kamichikoichi.github.io/jigmo/",
+      "archive": {
+        "url": "https://raw.githubusercontent.com/kamichikoichi/jigmo/a6893b2278e39747fc3476465f7fcacf0126bca8/docs/Jigmo-20250912.zip",
+        "sha256": "5744c7386d129475d87607ca66d043c8793c65448adeaedc921b6931890e5d0b",
+        "member": "Jigmo3.ttf"
+      },
+      "urls": [],
+      "coverage": "第 3 平面（Ext-G、H、I），如「𲄳」U+32133",
+      "required_for": [
+        "regression-test"
+      ],
+      "comment": "Jigmo 字体族回退链第 3 层：补第 3 平面的字（四库总目卷首「𲄳」）；别名里是可选成员，缺了只警告"
     },
     {
       "name": "ZhuqueFangsong",

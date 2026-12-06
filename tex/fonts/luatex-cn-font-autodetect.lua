@@ -236,11 +236,17 @@ fontdetect.registry = {
         members = {
             { names = { "Jigmo" },  file = "Jigmo.ttf" },
             { names = { "Jigmo2" }, file = "Jigmo2.ttf" },
+            -- 第 3 平面（Ext-G 起）；后加的成员，旧下载里可能没有：缺了只警告
+            { names = { "Jigmo3" }, file = "Jigmo3.ttf", optional = true },
         },
     },
 }
 
 fontdetect._internal = fontdetect._internal or {}
+
+function fontdetect._internal.warn(msg)
+    if texio and texio.write_nl then texio.write_nl("term and log", msg) end
+end
 
 function fontdetect._internal.file_exists(path)
     local f = io.open(path, "rb")
@@ -362,8 +368,8 @@ end
 function fontdetect.prepare_family(id, namelist)
     namelist = trim(namelist)
     local resolved, missing = {}, {}
-    local alias = fontdetect.registry[namelist]
-    if alias then
+    -- 别名成员：系统装了就按名字，否则找本地文件；可选成员缺了只警告
+    local function add_alias(alias_name, alias)
         for _, m in ipairs(alias.members) do
             local name = find_installed_font(m.names)
             if name then
@@ -372,15 +378,24 @@ function fontdetect.prepare_family(id, namelist)
                 local p = fontdetect.find_font_file(m.file)
                 if p then
                     table.insert(resolved, { kind = "path", value = p })
+                elseif m.optional then
+                    fontdetect._internal.warn(string.format(
+                        '[luatex-cn] 字体族 "%s" 的可选成员 %s 没找到，跳过'
+                        .. '（python3 scripts/download_fonts.py --all --user 可补上）', alias_name, m.file))
                 else
                     table.insert(missing, m.file)
                 end
             end
         end
-    else
-        for spec in string.gmatch(namelist, "[^,]+") do
-            spec = trim(spec)
-            if spec ~= "" then
+    end
+    -- 逗号列表里的每一项都可以是别名（如 "TW-Kai, Jigmo"），就地展开成员
+    for spec in string.gmatch(namelist, "[^,]+") do
+        spec = trim(spec)
+        if spec ~= "" then
+            local alias = fontdetect.registry[spec]
+            if alias then
+                add_alias(spec, alias)
+            else
                 local kind, value = resolve_spec(spec)
                 if kind then
                     table.insert(resolved, { kind = kind, value = value })
@@ -389,6 +404,16 @@ function fontdetect.prepare_family(id, namelist)
                 end
             end
         end
+    end
+
+    -- 去重（如 "TW-Kai, Jigmo, Jigmo2"：Jigmo 展开后已含 Jigmo2）
+    do
+        local seen, uniq = {}, {}
+        for _, r in ipairs(resolved) do
+            local key = r.value:match("([^/\\]+)$"):gsub("%.[%a%d]+$", ""):lower()
+            if not seen[key] then seen[key] = true; table.insert(uniq, r) end
+        end
+        resolved = uniq
     end
 
     if #missing > 0 then

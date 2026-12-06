@@ -74,6 +74,30 @@ test_utils.run_test("cjk-latin: quarter-em glue with adjust attribute", function
     test_utils.assert_eq(seq[2].class, spacing.ADJUST_CLASS_CODES.cjk_western)
 end)
 
+test_utils.run_test("empty hbox (\\null) is transparent: break point after punct", function()
+    local box = test_utils.make_direct_node(node.id("hlist"), { width = 0 })
+    local seq = run({ glyph(0xFF0C), box, glyph(0x61) })  -- ，\null a
+    test_utils.assert_eq(#seq, 4)
+    test_utils.assert_eq(seq[2].id, node.id("hlist"))
+    test_utils.assert_eq(seq[3].id, GLUE)
+    test_utils.assert_eq(seq[4].char, 0x61)
+end)
+
+test_utils.run_test("empty hbox (\\null) is transparent: cjk-latin spacing", function()
+    local box = test_utils.make_direct_node(node.id("hlist"), { width = 0 })
+    local seq = run({ glyph(0x4E00), box, glyph(0x61) })  -- 一\null a
+    test_utils.assert_eq(#seq, 4)
+    test_utils.assert_eq(seq[3].id, GLUE)
+    test_utils.assert_eq(seq[3].width, math.floor(0.25 * EM + 0.5))
+end)
+
+test_utils.run_test("non-empty hbox still resets the boundary", function()
+    local inner = glyph(0x62)
+    local box = test_utils.make_direct_node(node.id("hlist"), { width = 100, list = inner })
+    local seq = run({ glyph(0x4E00), box, glyph(0x61) })
+    test_utils.assert_eq(#seq, 3)
+end)
+
 test_utils.run_test("latin-latin: nothing inserted", function()
     local seq = run({ glyph(0x61), glyph(0x62), glyph(0x63) })  -- abc
     test_utils.assert_eq(#seq, 3)

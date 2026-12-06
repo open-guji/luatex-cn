@@ -18,8 +18,11 @@
 
 \NeedsTeXFormat{LaTeX2e}
 \RequirePackage{expl3}
-\ProvidesExplClass {ctexrep} {2026/12/06} {0.4.6}
+\ProvidesExplClass {luatex-cn-ctexrep} {2026/12/06} {0.4.6}
   {luatex-cn substitute for ctexrep}
+% 以替身的文件名登记（否则 LaTeX 警告类名与文件名不符），再记一份 ctexrep，
+% \@ifclassloaded{ctexrep} 照常为真
+\cs_gset_eq:cc { ver@ctexrep.cls } { ver@luatex-cn-ctexrep.cls }
 \file_input:n { luatex-cn-ctexclass.def }
 % 选项全部在 \luatexcn_ctexclass_load:n 里按名字分拣
 \DeclareOption* { }

@@ -4,6 +4,9 @@
 clreq 横排管道排中文。luatex-cn 不依赖 ctex.sty（也就不载入 luatexja），
 自己实现 ctex 的用户接口：同名包选项、同名 `\ctexset` 键、同名命令。
 
+写给用户的迁移指南（兼容性一览、与 ctex 排版效果的差别）见
+[CTEX-MIGRATION.md](CTEX-MIGRATION.md)；本文是实现与测试记录。
+
 ## 用法
 
 ```latex
@@ -195,6 +198,9 @@ python3 test/ctex_compat_test.py --keep          # 保留编译目录 test/ctex_
 CI 里只报告、不失败；达到里程碑后用 `--min-pass N` 防倒退。
 
 ## 进度
+
+C7（迁移指南、示例）后：改导入行 182 / 182、加一行 185 / 185，日志块全部相同的 58 个
+（空盒子 `\null` 不再挡住中西文边界：`\verb` 前后有了断点与间距）。
 
 C5 punct 后：改导入行 182 / 182、加一行 185 / 185，日志块全部相同的 57 个。
 

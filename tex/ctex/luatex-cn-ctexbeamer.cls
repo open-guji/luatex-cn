@@ -18,8 +18,11 @@
 
 \NeedsTeXFormat{LaTeX2e}
 \RequirePackage{expl3}
-\ProvidesExplClass {ctexbeamer} {2026/12/06} {0.4.6}
+\ProvidesExplClass {luatex-cn-ctexbeamer} {2026/12/06} {0.4.6}
   {luatex-cn substitute for ctexbeamer}
+% 以替身的文件名登记（否则 LaTeX 警告类名与文件名不符），再记一份 ctexbeamer，
+% \@ifclassloaded{ctexbeamer} 照常为真
+\cs_gset_eq:cc { ver@ctexbeamer.cls } { ver@luatex-cn-ctexbeamer.cls }
 \file_input:n { luatex-cn-ctexclass.def }
 % 选项全部在 \luatexcn_ctexclass_load:n 里按名字分拣
 \DeclareOption* { }

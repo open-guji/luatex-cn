@@ -167,7 +167,8 @@
 % ============================================================================
 % 古籍行文中表示尊敬的排版规范，将文字放到行的顶端甚至伸入天头区域。
 %
-% \抬头[N]  - 另起一行，比正常顶端高出N格（N=0为平抬，N>0伸入天头）
+% \抬头[N]  - 另起一行，比正常顶端高出N格（N=0为平抬，N>0伸入天头，N<0 低于顶端 -N 格）
+%            注意：N 为负时 Lua 里会拼出「--1」被当成注释，所以取负要加括号
 % \平抬     - = \抬头[0]，顶格书写（向后兼容）
 % \单抬     - = \抬头[1]，高出1格
 % \双抬     - = \抬头[2]，高出2格
@@ -178,7 +179,7 @@
     \penalty \int_use:N \c__luatexcn_penalty_taitou_int \scan_stop:
     \lua_now:e {
       local~constants = require('core.luatex-cn-constants')
-      local~forced_val = constants.encode_taitou_indent(-\int_eval:n{#1})
+      local~forced_val = constants.encode_taitou_indent(-(\int_eval:n{#1}))
       tex.setattribute(constants.ATTR_INDENT,~forced_val)
       tex.setattribute(constants.ATTR_FIRST_INDENT,~forced_val)
     }
@@ -218,7 +219,7 @@
       local~constants = require('core.luatex-cn-constants')
       local~sr = require('util.luatex-cn-style-registry')
       local~current_indent = sr.get_indent(sr.current_id())~or~0
-      local~target = current_indent - \int_eval:n{#1}
+      local~target = current_indent - (\int_eval:n{#1})
       local~forced_val = constants.encode_taitou_indent(target)
       tex.setattribute(constants.ATTR_INDENT,~forced_val)
       tex.setattribute(constants.ATTR_FIRST_INDENT,~forced_val)

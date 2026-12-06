@@ -30,7 +30,8 @@
 % （hori/luatex-cn-hori-cjkfont.sty）。
 % space 选项 / 键：汉字间源码空格（hori 的 cjk-space）。
 % 字号版式（C3）：zihao / linespread 选项、\zihao、\ziju、\CTEXsetfont。
-% 已接受但未实现（发警告，不报错）：punct 等，在路线图 C5（标点）实现。
+% punct 选项 / 键（C5）：标点宽度方案（hori 的 punct-width，plain = style=none）。
+% 已接受但未实现的选项与键发一次警告，不报错。
 % 设计与进度：docs/CTEX-COMPAT.md
 
 \NeedsTeXFormat{LaTeX2e}
@@ -96,8 +97,56 @@
       { \horiSetup { cjk-space = remove } }
   }
 
+% ctex 的 punct：quanjiao（默认）全角式；banjiao 半角式；kaiming 开明式
+% （句末点号全角，其余半角）；CCT 按全角式排（警告一次）；plain 不调整标点
+% （用字体原本的字宽，同 hori 的 style=none）。
+\tl_new:N \l__luatexcn_ctex_punct_tl
+\msg_new:nnn { luatex-cn-ctex } { punct-cct }
+  { punct=CCT~is~typeset~as~punct=quanjiao~(clreq~full-width~style). }
+% 取值与报错同 xeCJK（ctex 在 XeLaTeX 下由它报错，测试集比对这条消息）；
+% hangmobanjiao（行末半角）即 clreq 全角式的行末点号缩半字，按 quanjiao 排
+\msg_new:nnnn { luatex-cn-ctex } { punct-unknown }
+  { Punctuation~style~"#1"~is~unknown. \\ \\
+    The~available~styles~are~listed~as~follow.\\ \\
+    "plain,~quanjiao,~hangmobanjiao,~banjiao,~kaiming,~and~CCT". \\ }
+  { }
+\cs_new_protected:Npn \__luatexcn_ctex_check_punct:n #1
+  {
+    \str_case:nnTF {#1}
+      {
+        { plain } { } { quanjiao } { } { hangmobanjiao } { } { banjiao } { }
+        { kaiming } { } { CCT } { }
+      }
+      { \tl_set:Nn \l__luatexcn_ctex_punct_tl {#1} }
+      { \msg_error:nnn { luatex-cn-ctex } { punct-unknown } {#1} }
+  }
+\cs_new_protected:Npn \__luatexcn_ctex_set_punct:n #1
+  {
+    \str_case:nnF {#1}
+      {
+        { plain } { \horiSetup { style = none , punct-width = full } }
+        { banjiao } { \__luatexcn_ctex_punct_style: \horiSetup { punct-width = half } }
+        { kaiming } { \__luatexcn_ctex_punct_style: \horiSetup { punct-width = kaiming } }
+        { CCT }
+          {
+            \__luatexcn_ctex_warn_once:nn { punct-cct } { }
+            \__luatexcn_ctex_punct_style: \horiSetup { punct-width = full }
+          }
+      }
+      { \__luatexcn_ctex_punct_style: \horiSetup { punct-width = full } }
+  }
+% 从 plain 换回来时恢复标点调整（用户自己设的 taiwan 等不动）
+\cs_new_protected:Npn \__luatexcn_ctex_punct_style:
+  {
+    \str_if_eq:VnT \l__luatexcn_hori_style_tl { none }
+      { \horiSetup { style = mainland } }
+  }
+
 \keys_define:nn { luatexcn / ctex / option }
   {
+    punct .code:n = { \__luatexcn_ctex_check_punct:n {#1} } ,
+    punct .default:n = { quanjiao } ,
+    nopunct .code:n = { \keys_set:nn { luatexcn / ctex / option } { punct = plain } } ,
     heading .bool_set:N = \l__luatexcn_ctex_heading_bool ,
     scheme .choices:nn = { chinese , plain }
       { \tl_set:Nn \l__luatexcn_ctex_scheme_tl { #1 } } ,
@@ -168,6 +217,8 @@
 
 \tl_if_empty:NF \l__luatexcn_ctex_space_tl
   { \exp_args:NV \__luatexcn_ctex_set_space:n \l__luatexcn_ctex_space_tl }
+\tl_if_empty:NF \l__luatexcn_ctex_punct_tl
+  { \exp_args:NV \__luatexcn_ctex_set_punct:n \l__luatexcn_ctex_punct_tl }
 
 % ============================================================================
 % 字体集（C2）：中西文字体分流在 hori/luatex-cn-hori-cjkfont.sty
@@ -350,6 +401,14 @@
     space .choices:nn = { true , auto , false }
       { \__luatexcn_ctex_set_space:n {#1} } ,
     space .default:n = { true } ,
+    punct .code:n =
+      {
+        \tl_clear:N \l__luatexcn_ctex_punct_tl
+        \__luatexcn_ctex_check_punct:n {#1}
+        \tl_if_empty:NF \l__luatexcn_ctex_punct_tl
+          { \exp_args:NV \__luatexcn_ctex_set_punct:n \l__luatexcn_ctex_punct_tl }
+      } ,
+    punct .default:n = { quanjiao } ,
   }
 
 % ---- 分区备用字体（同 ctex 在 LuaLaTeX 下的 luatexja AlternateFont） -------
@@ -370,7 +429,7 @@
 % ---- 已接受、尚未实现的 \ctexset 键 -----------------------------------------
 \clist_map_inline:nn
   {
-    linestretch , captiondelimiter , fontset , punct
+    linestretch , captiondelimiter , fontset
   }
   {
     \keys_define:nn { ctex }

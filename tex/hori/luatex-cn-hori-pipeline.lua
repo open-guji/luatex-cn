@@ -53,6 +53,7 @@ local opts = {
     adjacent_punct = "1.5",      -- 连续标点缩减: "1.5"|"1"|"natural"
     line_start_bracket = "trim", -- 行首开始夹注符号: trim|natural
     cjk_space = "remove",        -- 汉字之间的源码空格: remove|keep（ctex space 选项）
+    punct_width = "full",        -- 标点宽度方案: full|half|kaiming（ctex punct 选项）
 }
 
 -- Resolved quote conversion target ("curly"/"corner"/nil). clreq 引号体例:
@@ -95,6 +96,7 @@ function pipeline.setup(o)
     if o.adjacent_punct ~= nil then opts.adjacent_punct = o.adjacent_punct end
     if o.line_start_bracket ~= nil then opts.line_start_bracket = o.line_start_bracket end
     if o.cjk_space ~= nil then opts.cjk_space = o.cjk_space end
+    if o.punct_width ~= nil then opts.punct_width = o.punct_width end
     resolve_quote_target()
 end
 
@@ -410,6 +412,7 @@ end
 
 local CALLBACK_NAME = "luatexcn.hori.pre_linebreak"
 local POST_CALLBACK_NAME = "luatexcn.hori.post_linebreak"
+local HPACK_CALLBACK_NAME = "luatexcn.hori.hpack"
 local enabled = false
 
 local function pre_linebreak(head, groupcode)
@@ -423,6 +426,16 @@ end
 
 -- Exposed for unit tests
 pipeline.protect_paragraph_end = protect_paragraph_end
+
+-- 水平盒子（\hbox、\mbox、表格的 l/c/r 单元格、ctex 标题里的盒子……）不经
+-- 断行，但字与字之间的规则一样：标点宽度与连排缩减、中西间距、汉字间源码
+-- 空格（同 xeCJK / luatexja 对盒子也生效）。没有断行，行内调整（H2）与段末
+-- 孤字不适用。重复处理是安全的：已插入的 glue / penalty 会挡住同一边界。
+local function hpack(head, groupcode)
+    local d = D.todirect(head)
+    d = pipeline.process(d)
+    return D.tonode(d)
+end
 
 local function post_linebreak(head, groupcode)
     local d = D.todirect(head)
@@ -438,6 +451,7 @@ function pipeline.enable()
     if enabled then return end
     luatexbase.add_to_callback("pre_linebreak_filter", pre_linebreak, CALLBACK_NAME)
     luatexbase.add_to_callback("post_linebreak_filter", post_linebreak, POST_CALLBACK_NAME)
+    luatexbase.add_to_callback("hpack_filter", hpack, HPACK_CALLBACK_NAME)
     enabled = true
 end
 
@@ -446,6 +460,7 @@ function pipeline.disable()
     if not enabled then return end
     luatexbase.remove_from_callback("pre_linebreak_filter", CALLBACK_NAME)
     luatexbase.remove_from_callback("post_linebreak_filter", POST_CALLBACK_NAME)
+    luatexbase.remove_from_callback("hpack_filter", HPACK_CALLBACK_NAME)
     enabled = false
 end
 

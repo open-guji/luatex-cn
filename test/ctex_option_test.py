@@ -14,6 +14,9 @@ ctex 自己的测试集（test/ctex_compat_test.py）只能看「能不能编译
 3. \\ziju（C3）：汉字间距 = 倍数 × 字号，随字号变化，出组恢复。
 4. \\ltjsetparameter{kanjiskip / xkanjiskip}、\\ctexset{experiment/CJKecglue}
    （C6 起步）：汉字间、中西文间距按设定值，守组；\\ltjgetparameter 读回。
+6. punct（C5）：quanjiao 全角式（默认）、banjiao 半角式（冒号也半角）、kaiming
+   开明式（句末点号全角）、CCT（按全角式）、plain / nopunct（不调整，连排的
+   」，也不缩减）、\\ctexset{punct=...}。量「甲，乙」等词的宽度（以字号计）。
 5. 「加一行」（C4）：文档不动，只在 \\documentclass 前加
    \\RequirePackage{luatex-cn}。ctexart / ctexbook / \\usepackage{ctex} 换成
    luatex-cn，类选项与预载选项都生效，ctexbook 的章标题是「第一章」。
@@ -318,6 +321,72 @@ def check_ltj(workdir):
     return fails
 
 
+PUNCT_BODY = r"""
+\begin{document}
+\noindent 甲，乙\qquad 甲。乙\qquad 甲：乙\qquad 甲」，乙\qquad 甲
+\end{document}
+"""
+PUNCT_WORDS = ["甲，乙", "甲。乙", "甲：乙", "甲」，乙"]
+
+# (说明, 导言, 正文前的设置, 期望宽度（字号倍数，依次对应 PUNCT_WORDS）)
+PUNCT_CASES = [
+    ("默认 quanjiao：标点占一字，」，连排缩到 1.5", r"\usepackage{luatex-cn}", "",
+     [3.0, 3.0, 3.0, 3.5]),
+    ("punct=banjiao：标点都是半个字（冒号也是）", r"\usepackage[punct=banjiao]{luatex-cn}", "",
+     [2.5, 2.5, 2.5, 3.0]),
+    ("punct=kaiming：句号全角，其余半角", r"\usepackage[punct=kaiming]{luatex-cn}", "",
+     [2.5, 3.0, 2.5, 3.0]),
+    ("punct=CCT：按全角式", r"\usepackage[punct=CCT]{luatex-cn}", "",
+     [3.0, 3.0, 3.0, 3.5]),
+    ("punct=plain：不调整，」，不缩减", r"\usepackage[punct=plain]{luatex-cn}", "",
+     [3.0, 3.0, 3.0, 4.0]),
+    ("nopunct = punct=plain", r"\usepackage[nopunct]{luatex-cn}", "",
+     [3.0, 3.0, 3.0, 4.0]),
+    ("\\ctexset{punct=banjiao}", r"\usepackage{luatex-cn}", r"\ctexset{punct=banjiao}",
+     [2.5, 2.5, 2.5, 3.0]),
+    ("plain 后 \\ctexset{punct=quanjiao} 恢复调整", r"\usepackage[punct=plain]{luatex-cn}",
+     r"\ctexset{punct=quanjiao}", [3.0, 3.0, 3.0, 3.5]),
+]
+
+
+def item_widths(pdf, em):
+    """每项「甲…乙」的宽度（em）：相邻两项起点之差减去 \\qquad（2em）。
+    标点被收回空白时字形会重叠，pdftotext 会把一项切成几个词，故按起点量。"""
+    out = subprocess.run(["pdftotext", "-bbox", pdf, "-"], capture_output=True
+                         ).stdout.decode("utf-8", "replace")
+    starts = [float(m.group(1)) for m in re.finditer(
+        r'xMin="([\d.]+)"[^>]*>甲[^<]*</word>', out)]
+    return [round((b - a) / em - 2, 2) for a, b in zip(starts, starts[1:])]
+
+
+def check_punct(workdir):
+    fails = 0
+    print("punct：标点宽度方案")
+    for i, (desc, pre, setup, want) in enumerate(PUNCT_CASES):
+        # 五号 10.5bp：用 [zihao=false] 之外的默认值，字号从日志读
+        src = ("\\documentclass{article}\n" + pre + "\n"
+               + PUNCT_BODY.replace("\\begin{document}",
+                                    "\\begin{document}" + setup +
+                                    "\\makeatletter\\typeout{VAL size=\\f@size}"))
+        r = run_lualatex(src, workdir, f"punct{i}")
+        log = r.stdout.decode("utf-8", "replace")
+        err = re.search(r"^! .*$", log, re.M)
+        size = float(log_values(log).get("size", "0") or 0)
+        pdf = os.path.join(workdir, f"punct{i}.pdf")
+        got = []
+        if not err and size and os.path.exists(pdf):
+            # pt → bp（pdftotext 用 bp）
+            got = item_widths(pdf, size * 72 / 72.27)
+        ok = not err and len(got) == len(want) and all(
+            g is not None and abs(g - w) < 0.03 for g, w in zip(got, want))
+        shown = err.group(0) if err else " ".join(
+            f"{w}={g}" for w, g in zip(PUNCT_WORDS, got)) + (
+            "" if ok else f"（应为 {want}）")
+        print(f"  [{'OK' if ok else 'FAIL'}]  {desc}：{shown}")
+        fails += not ok
+    return fails
+
+
 PRELOAD_BODY = r"""
 \begin{document}
 \makeatletter
@@ -394,6 +463,7 @@ def main():
         fails += check_size(d)
         fails += check_ziju(d)
         fails += check_ltj(d)
+        fails += check_punct(d)
         fails += check_preload(d)
     print()
     if fails:

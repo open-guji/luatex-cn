@@ -75,6 +75,57 @@ function M.blanks(char, opts)
     return 0, 0
 end
 
+-- ============================================================================
+-- 标点宽度方案（ctex / xeCJK 的 punct 选项）
+-- ============================================================================
+-- clreq 的原则是全角式：标点占一个字幅，空白只在连排、行首行尾时收回。
+-- ctex / xeCJK 另有两种常用方案，标点的空白一律（不看上下文）收回：
+--   half    半角式（ctex punct=banjiao）：所有标点都排成半个字幅；
+--   kaiming 开明式（ctex punct=kaiming）：句末点号（。．！？）保持全角，
+--           其余标点排成半个字幅。
+-- full（全角式，默认）不做无条件收回。
+
+M.PUNCT_WIDTHS = { full = true, half = true, kaiming = true }
+
+--- 本标点的空白是否按宽度方案无条件收回。
+-- @param char (number) 码位
+-- @param width_mode (string|nil) full | half | kaiming
+-- @param style (string|nil) mainland | taiwan | none
+-- @param mode (string|nil) horizontal | vertical
+-- @return (boolean)
+function M.width_mode_reclaims(char, width_mode, style, mode)
+    if width_mode == "half" then return true end
+    if width_mode == "kaiming" then
+        return punct_table.shrink_class_of(char, style or M.DEFAULT_OPTS.style,
+            mode or M.DEFAULT_OPTS.mode) ~= "fullstop_group"
+    end
+    return false
+end
+
+--- 宽度方案在标点某一端无条件收回的空白（em）。
+-- 按字面空白算（字幅减半个字），不看 clreq 是否允许挤压——冒号这类
+-- clreq 不挤压的点号，半角式下同样只占半个字幅（同 ctex / xeCJK）。
+-- @param char (number) 码位
+-- @param which_side (string) "start" | "end"（横排左 / 右，直排上 / 下）
+-- @param width_mode (string|nil) full | half | kaiming
+-- @param style (string|nil) mainland | taiwan | none
+-- @param mode (string|nil) horizontal | vertical
+-- @return (number) em
+function M.width_mode_blank(char, which_side, width_mode, style, mode)
+    style = style or M.DEFAULT_OPTS.style
+    if style == "none" or not M.width_mode_reclaims(char, width_mode, style, mode) then
+        return 0
+    end
+    local e = punct_table.get(char)
+    if not e or not e.space or not e.width then return 0 end
+    local side, width = e.space[style], e.width[style]
+    if not side or not width or width < 1 then return 0 end
+    local blank = width - 0.5
+    if side == which_side then return blank end
+    if side == "both" then return blank / 2 end
+    return 0
+end
+
 -- 一个边界上两侧空白按 cap 分摊后，本侧应收回的量。
 -- 例：「，「」的边界上逗号末端 0.5 + 开引号始端 0.5 = 1.0，cap=0.5 时
 -- 各收回 0.25，两符号合计仍占 1.5 字宽（clreq 原则调整量）。

@@ -142,6 +142,7 @@
       { \horiSetup { style = mainland } }
   }
 
+\tl_new:N \l__luatexcn_ctex_autoindent_opt_tl
 \keys_define:nn { luatexcn / ctex / option }
   {
     punct .code:n = { \__luatexcn_ctex_check_punct:n {#1} } ,
@@ -189,6 +190,13 @@
     % 行距倍数。不给时 scheme = chinese 取 1.3
     linespread .fp_set:N = \l__ctex_line_spread_fp ,
     linespread .value_required:n = true ,
+    % 段首缩进：选项里给了，方案文件（scheme = chinese）就不再改成两字
+    autoindent .code:n =
+      {
+        \tl_set:Nn \l__luatexcn_ctex_autoindent_opt_tl {#1}
+        \cs_gset_eq:NN \ctex_if_autoindent_touched:F \use_none:n
+      } ,
+    autoindent .default:n = { true } ,
     fancyhdr .code:n =
       {
         \msg_warning:nnnn { luatex-cn-ctex } { deprecated-option }
@@ -373,6 +381,7 @@
   }
 
 % ---- 段首缩进：映射到横排管道的 paragraph-indent -----------------------------
+\bool_gset_true:N \g_luatexcn_hori_parindent_keep_zero_bool
 % ctex：true = 2 字，false = 不改 \parindent，纯数字 = 若干字，带单位 = 原样
 \cs_new_protected:Npn \__luatexcn_ctex_set_indent:n #1
   {
@@ -396,6 +405,11 @@
           { \__luatexcn_ctex_set_indent:n { #1 \ccwd } }
           { \__luatexcn_ctex_set_indent:n {#1} }
       } ,
+  }
+\tl_if_empty:NF \l__luatexcn_ctex_autoindent_opt_tl
+  {
+    \keys_set:nx { ctex }
+      { autoindent = { \exp_not:V \l__luatexcn_ctex_autoindent_opt_tl } }
   }
 
 \keys_define:nn { ctex }

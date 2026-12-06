@@ -286,10 +286,89 @@ local function is_removable_cjk_space(g, prev_glyph)
 end
 pipeline.is_removable_cjk_space = is_removable_cjk_space
 
+-- 在 prev_node 与 curr 之间按边界 a|c 插入 [penalty] glue。ref 是取字号与
+-- 用户 kanjiskip / xkanjiskip / 字距属性的字形（通常是前一个字形）。
+local function insert_boundary(prev_node, curr, a, c, ref)
+    local action = spacing.boundary(a, c, opts)
+    if not (action and action.glue) then return end
+    local em = em_size(ref)
+    local g = make_glue(
+        math.floor(action.glue.width * em + 0.5),
+        math.floor(action.glue.stretch * em + 0.5),
+        math.floor(action.glue.shrink * em + 0.5),
+        action.glue.class)
+    local both_cjk = action.glue.class == "fallback"
+        and cjkfont.is_cjk(a) and cjkfont.is_cjk(c)
+    -- kanjiskip 只替换两个非标点中文字符之间的 glue：标点旁的
+    -- glue 带着 clreq 的标点挤压量，不能被覆盖（同 luatexja：
+    -- 有 JFM glue 处不插 kanjiskip）
+    local spec = (both_cjk and not punct_table.class_of(a)
+            and not punct_table.class_of(c)
+            and user_skip(ref, "luatexcn@kanjiskip@attr"))
+        or (action.glue.class == "cjk_western"
+            and user_skip(ref, "luatexcn@xkanjiskip@attr"))
+    if spec then
+        D.setfield(g, "width", spec.width)
+        D.setfield(g, "stretch", spec.stretch)
+        D.setfield(g, "shrink", spec.shrink)
+        if (spec.stretch_order or 0) > 0 then
+            D.setfield(g, "stretch_order", spec.stretch_order)
+        end
+        if (spec.shrink_order or 0) > 0 then
+            D.setfield(g, "shrink_order", spec.shrink_order)
+        end
+    end
+    if both_cjk then
+        local z = ziju_of(ref)
+        if z ~= 0 then
+            D.setfield(g, "width", D.getfield(g, "width") + z)
+        end
+    end
+    -- prev_node → [penalty] → glue → curr
+    if action.penalty then
+        local p = make_penalty(action.penalty)
+        D.setlink(prev_node, p)
+        D.setlink(p, g)
+    else
+        D.setlink(prev_node, g)
+    end
+    D.setlink(g, curr)
+end
+
+-- 盒子里第一个 / 最后一个字形（深入嵌套的 hlist；遇到 vlist、rule、glue、
+-- 升降过的盒子就算不透明，返回 nil）。\mbox{a}、\textcolor 外包的盒子等与正文之间的
+-- 边界按盒内首尾字符处理，同 xeCJK（#998）与 luatexja。
+local function edge_glyph(list, from_end)
+    local n = from_end and list and D.tail(list) or list
+    while n do
+        local id = D.getid(n)
+        if id == GLYPH then return n end
+        if id == HLIST then
+            -- 升降过的盒子（上标、脚注标记）不算正文边界
+            if (D.getfield(n, "shift") or 0) ~= 0 then return nil end
+            local inner = D.getfield(n, "list")
+            if inner then return edge_glyph(inner, from_end) end
+            if D.getfield(n, "width") ~= 0 then return nil end
+        elseif id == GLUE or not TRANSPARENT[id] then
+            -- 盒边已有 glue（\mbox{a }、\footnotemark 尾部）：间距由它决定
+            return nil
+        end
+        -- 不能写成 from_end and getprev(n) or getnext(n)：倒着走到表头时
+        -- getprev 为 nil，会转去 getnext，来回打转
+        if from_end then n = D.getprev(n) else n = D.getnext(n) end
+    end
+    return nil
+end
+
+-- 公式在边界上按西文字母看待（clreq：汉字与西文字母、数字之间加 1/4 em；
+-- xeCJK、luatexja 都在汉字与行内公式之间加间距）
+local MATH_AS_CHAR = 0x61
+
 function pipeline.process(head_d)
     local prev_glyph = nil
     local prev_node = nil     -- node immediately before curr in the walk
     local blocked = false     -- an intervening glue/penalty blocks insertion
+    local virt_char = nil     -- 前面是公式或盒子：按它的末字符（公式按西文）判边界
     local math_level = 0
 
     local curr = head_d
@@ -299,12 +378,22 @@ function pipeline.process(head_d)
         if id == MATH then
             -- subtype 0 = math on, 1 = math off
             if D.getsubtype(curr) == 0 then
+                if math_level == 0 and not blocked and prev_glyph then
+                    local a = D.getfield(prev_glyph, "char")
+                    if a then
+                        insert_boundary(prev_node, curr, a, MATH_AS_CHAR, prev_glyph)
+                    end
+                end
                 math_level = math_level + 1
+                prev_glyph = nil
+                virt_char = nil
             else
                 math_level = math_level - 1
                 if math_level < 0 then math_level = 0 end
+                prev_glyph = nil
+                virt_char = (math_level == 0) and MATH_AS_CHAR or nil
+                blocked = false
             end
-            prev_glyph = nil
         elseif math_level > 0 then
             -- inside math: ignore everything
         elseif id == GLYPH then
@@ -317,58 +406,15 @@ function pipeline.process(head_d)
                 if conv then D.setfield(curr, "char", conv) end
             end
             apply_ink_anchor(curr)
-            if prev_glyph and not blocked then
-                local a = D.getfield(prev_glyph, "char")
+            if not blocked and (prev_glyph or virt_char) then
+                local a = prev_glyph and D.getfield(prev_glyph, "char") or virt_char
                 local c = D.getfield(curr, "char")
                 if a and c then
-                    local action = spacing.boundary(a, c, opts)
-                    if action and action.glue then
-                        local em = em_size(prev_glyph)
-                        local g = make_glue(
-                            math.floor(action.glue.width * em + 0.5),
-                            math.floor(action.glue.stretch * em + 0.5),
-                            math.floor(action.glue.shrink * em + 0.5),
-                            action.glue.class)
-                        local both_cjk = action.glue.class == "fallback"
-                            and cjkfont.is_cjk(a) and cjkfont.is_cjk(c)
-                        -- kanjiskip 只替换两个非标点中文字符之间的 glue：标点旁的
-                        -- glue 带着 clreq 的标点挤压量，不能被覆盖（同 luatexja：
-                        -- 有 JFM glue 处不插 kanjiskip）
-                        local spec = (both_cjk and not punct_table.class_of(a)
-                                and not punct_table.class_of(c)
-                                and user_skip(prev_glyph, "luatexcn@kanjiskip@attr"))
-                            or (action.glue.class == "cjk_western"
-                                and user_skip(prev_glyph, "luatexcn@xkanjiskip@attr"))
-                        if spec then
-                            D.setfield(g, "width", spec.width)
-                            D.setfield(g, "stretch", spec.stretch)
-                            D.setfield(g, "shrink", spec.shrink)
-                            if (spec.stretch_order or 0) > 0 then
-                                D.setfield(g, "stretch_order", spec.stretch_order)
-                            end
-                            if (spec.shrink_order or 0) > 0 then
-                                D.setfield(g, "shrink_order", spec.shrink_order)
-                            end
-                        end
-                        if both_cjk then
-                            local z = ziju_of(prev_glyph)
-                            if z ~= 0 then
-                                D.setfield(g, "width", D.getfield(g, "width") + z)
-                            end
-                        end
-                        -- prev_node → [penalty] → glue → curr
-                        if action.penalty then
-                            local p = make_penalty(action.penalty)
-                            D.setlink(prev_node, p)
-                            D.setlink(p, g)
-                        else
-                            D.setlink(prev_node, g)
-                        end
-                        D.setlink(g, curr)
-                    end
+                    insert_boundary(prev_node, curr, a, c, prev_glyph or curr)
                 end
             end
             prev_glyph = curr
+            virt_char = nil
             blocked = false
         elseif id == KERN or id == WHATSIT then
             -- transparent for boundary purposes (font kerns, marks)
@@ -423,9 +469,23 @@ function pipeline.process(head_d)
                 end
             end
             blocked = true
-        else
-            -- boxes, discretionaries, rules, dirs, ...: reset context
+        elseif id == HLIST and (D.getfield(curr, "shift") or 0) == 0 then
+            -- 有内容的盒子：按盒内首尾字符判两侧边界（升降过的盒子走下面的
+            -- 「重置」分支）
+            local list = D.getfield(curr, "list")
+            local first = edge_glyph(list, false)
+            local last = edge_glyph(list, true)
+            if first and not blocked and prev_glyph then
+                insert_boundary(prev_node, curr, D.getfield(prev_glyph, "char"),
+                    D.getfield(first, "char"), prev_glyph)
+            end
             prev_glyph = nil
+            virt_char = last and D.getfield(last, "char") or nil
+            blocked = false
+        else
+            -- vlists, discretionaries, rules, dirs, ...: reset context
+            prev_glyph = nil
+            virt_char = nil
             blocked = false
         end
 

@@ -154,6 +154,11 @@ function M.boundary(prev, next_c, opts)
         -- of last resort (clreq: 行内文字原则上密排；拉伸兜底均分)
         local st = opts.inter_cjk_stretch or DEFAULT_OPTS.inter_cjk_stretch
         glue = { width = 0, shrink = 0, stretch = st, class = "fallback" }
+    elseif space_on and cjk_western.takes_ascii_punct_spacing(prev, next_c) then
+        -- 汉字与半角括号、西文点号之间（中(a)中、a,中）：同中西间距
+        local G = cjk_western.GLUE
+        glue = { width = G.width, shrink = G.shrink, stretch = G.stretch,
+                 class = "cjk_western" }
     else
         -- CJK next to "other" (symbols etc.): break point without spacing
         glue = { width = 0, shrink = 0, stretch = 0, class = "fallback" }

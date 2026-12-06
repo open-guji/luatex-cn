@@ -452,11 +452,17 @@
 
 % First-line indent, resolved against the document's main font at
 % \begin{document} time (2em of a CJK main font = two hanzi widths)
+% ctex 兼容层置真：导言区已把 \parindent 设为 0（\setlength\parindent{0pt}、
+% parskip 宏包）时不再改，同 ctex 的 \ctex_update_parindent:
+\bool_new:N \g_luatexcn_hori_parindent_keep_zero_bool
 \hook_gput_code:nnn { begindocument } { luatexcn-hori }
   {
     \tl_if_eq:NnF \l__luatexcn_hori_parindent_tl { keep }
       {
-        \dim_set:Nn \parindent { \l__luatexcn_hori_parindent_tl }
+        \bool_lazy_and:nnF
+          { \g_luatexcn_hori_parindent_keep_zero_bool }
+          { \dim_compare_p:nNn \parindent = \c_zero_dim }
+          { \dim_set:Nn \parindent { \l__luatexcn_hori_parindent_tl } }
       }
     % H5 孤行控制（clreq: 避免页首孤行 / 页尾孤行）
     \int_set:Nn \widowpenalty { \l__luatexcn_hori_widowpenalty_int }

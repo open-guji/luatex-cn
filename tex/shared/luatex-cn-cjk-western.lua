@@ -111,4 +111,38 @@ function M.takes_spacing(prev, next_c)
     return false
 end
 
+-- ============================================================================
+-- ASCII punctuation next to CJK (horizontal only)
+-- ============================================================================
+-- 半角括号与西文点号是西文的一部分：「中(a)中」「见 Fig.1,中」里，( 前、
+-- ) , . 等之后与汉字相邻时同样加 1/4 em。字符集与 ctex 两个后端一致
+-- （luatexja 的 jaxspmode：( [ ` 只在前面加，) ] , . : ; ! ? % ' " 只在
+-- 后面加；xeCJK 同此）。# $ & * + = 等符号两侧不加，同 luatexja。
+-- 竖排不用：竖排里的西文另有旋转与居中规则（flatten 不调用本函数）。
+local ASCII_OPEN = { [0x28] = true, [0x5B] = true, [0x60] = true }   -- ( [ `
+local ASCII_CLOSE = {
+    [0x29] = true, [0x5D] = true,                                    -- ) ]
+    [0x2C] = true, [0x2E] = true, [0x3A] = true, [0x3B] = true,      -- , . : ;
+    [0x21] = true, [0x3F] = true, [0x25] = true,                     -- ! ? %
+    [0x27] = true, [0x22] = true,                                    -- ' "
+}
+
+local function cjk_side_ok(c)
+    local k = M.kind(c)
+    if k == "cjk" then return not M.suppresses(c) end
+    if k == "cjk_punct" then return not no_spacing_on_cjk_side(c) end
+    return false
+end
+
+--- Whether a CJK↔ASCII-punctuation boundary takes the 1/4-em spacing.
+-- @param prev (number) codepoint before the boundary
+-- @param next_c (number) codepoint after the boundary
+-- @return (boolean)
+function M.takes_ascii_punct_spacing(prev, next_c)
+    if not prev or not next_c then return false end
+    if ASCII_OPEN[next_c] then return cjk_side_ok(prev) end
+    if ASCII_CLOSE[prev] then return cjk_side_ok(next_c) end
+    return false
+end
+
 return M

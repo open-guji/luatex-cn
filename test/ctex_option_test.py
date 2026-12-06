@@ -474,6 +474,40 @@ def check_preload(workdir):
     return fails
 
 
+INDENT_CASES = [
+    # (说明, 导言区, 应得的 \parindent)
+    ("默认两字", r"\usepackage{luatex-cn}", None),
+    ("导言区 \\parindent=0pt 保留（同 ctex）",
+     "\\usepackage{luatex-cn}\n\\setlength\\parindent{0pt}", "0.0pt"),
+    ("parskip 宏包保留 0", "\\usepackage{luatex-cn}\n\\usepackage{parskip}", "0.0pt"),
+    ("autoindent=false 不改", "\\usepackage[autoindent=false]{luatex-cn}", "15.0pt"),
+]
+
+
+def check_indent(workdir):
+    """autoindent：导言区已把 \\parindent 设为 0 时不再改（ctex 的
+    \\ctex_update_parindent:），其余设为两字。"""
+    fails = 0
+    print("autoindent：段首缩进")
+    for i, (desc, pre, want) in enumerate(INDENT_CASES):
+        if "parskip" in pre and subprocess.run(
+                ["kpsewhich", "parskip.sty"], capture_output=True).returncode != 0:
+            print(f"  [SKIP]  {desc}：没装 parskip 宏包")
+            continue
+        src = ("\\documentclass{article}\n" + pre + "\n\\begin{document}\n"
+               "\\typeout{VAL parindent=\\the\\parindent}"
+               "\\typeout{VAL ccwd=\\the\\dimexpr 2\\ccwd\\relax}\n甲乙\n\\end{document}\n")
+        r = run_lualatex(src, workdir, f"indent{i}")
+        log = r.stdout.decode("utf-8", "replace")
+        vals = log_values(log)
+        exp = want if want is not None else vals.get("ccwd")
+        got = vals.get("parindent")
+        ok = got is not None and got == exp
+        print(f"  [{'OK' if ok else 'FAIL'}]  {desc}：\\parindent = {got}（应为 {exp}）")
+        fails += not ok
+    return fails
+
+
 def main():
     fails = 0
     with tempfile.TemporaryDirectory() as d:
@@ -483,6 +517,7 @@ def main():
         fails += check_ltj(d)
         fails += check_punct(d)
         fails += check_preload(d)
+        fails += check_indent(d)
     print()
     if fails:
         print(f"ctex 选项：{fails} 项失败")

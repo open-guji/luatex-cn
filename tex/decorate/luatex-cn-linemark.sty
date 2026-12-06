@@ -107,6 +107,13 @@
     \LineMark[type=wavy, #1]{#2}
   }
 
+% 地名号 (Place Name Mark) - double straight line on left side
+% 现代古籍整理里人名单线、地名双线（专名号的一种）
+\NewDocumentCommand{\PlaceNameMark}{ O{} m }
+  {
+    \LineMark[type=double, #1]{#2}
+  }
+
 % ============================================================================
 % CJK Key Aliases (中文键值别名)
 % ============================================================================
@@ -130,6 +137,8 @@
 % Simplified Chinese / 简体
 \cs_new_eq:NN \专名号 \ProperNameMark
 \cs_new_eq:NN \书名号 \BookTitleMark
+\cs_new_eq:NN \地名号 \PlaceNameMark
+\cs_new_eq:NN \双线 \PlaceNameMark
 \cs_new_eq:NN \下划线 \ProperNameMark
 \cs_new_eq:NN \波浪线 \BookTitleMark
 \NewCommandCopy{\线标}{\LineMark}
@@ -139,6 +148,8 @@
 \NewCommandCopy{\線標設置}{\lineMarkSetup}
 \NewCommandCopy{\專名號}{\ProperNameMark}
 \NewCommandCopy{\書名號}{\BookTitleMark}
+\NewCommandCopy{\地名號}{\PlaceNameMark}
+\NewCommandCopy{\雙線}{\PlaceNameMark}
 \cs_new_eq:NN \下劃線 \ProperNameMark
 \cs_new_eq:NN \波浪線 \BookTitleMark
 

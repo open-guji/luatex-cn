@@ -122,6 +122,34 @@ local function ziju_of(glyph_d)
 end
 pipeline.ziju_of = ziju_of
 
+-- 用户指定的汉字间 / 中西文间 glue（luatexja 的 kanjiskip / xkanjiskip，
+-- ctex 的 CJKecglue）。TeX 端把 {width, stretch, shrink}（sp）登记在这里，
+-- 属性里只存序号；没设置时用 clreq 默认（spacing.boundary）。
+local skip_specs = {}
+local skip_index = {}
+function pipeline.register_skip(w, st, sh)
+    local key = w .. "/" .. st .. "/" .. sh
+    local i = skip_index[key]
+    if not i then
+        i = #skip_specs + 1
+        skip_specs[i] = { width = w, stretch = st, shrink = sh }
+        skip_index[key] = i
+    end
+    return i
+end
+local skip_attrs = {}
+local function user_skip(glyph_d, name)
+    local a = skip_attrs[name]
+    if not a then
+        a = luatexbase.attributes and luatexbase.attributes[name]
+        if not a then return nil end
+        skip_attrs[name] = a
+    end
+    local v = D.get_attribute(glyph_d, a)
+    return v and skip_specs[v] or nil
+end
+pipeline.user_skip = user_skip
+
 local function make_penalty(value)
     local p = D.new(PENALTY)
     D.setfield(p, "penalty", value)
@@ -286,8 +314,22 @@ function pipeline.process(head_d)
                             math.floor(action.glue.stretch * em + 0.5),
                             math.floor(action.glue.shrink * em + 0.5),
                             action.glue.class)
-                        if action.glue.class == "fallback"
-                            and cjkfont.is_cjk(a) and cjkfont.is_cjk(c) then
+                        local both_cjk = action.glue.class == "fallback"
+                            and cjkfont.is_cjk(a) and cjkfont.is_cjk(c)
+                        -- kanjiskip 只替换两个非标点中文字符之间的 glue：标点旁的
+                        -- glue 带着 clreq 的标点挤压量，不能被覆盖（同 luatexja：
+                        -- 有 JFM glue 处不插 kanjiskip）
+                        local spec = (both_cjk and not punct_table.class_of(a)
+                                and not punct_table.class_of(c)
+                                and user_skip(prev_glyph, "luatexcn@kanjiskip@attr"))
+                            or (action.glue.class == "cjk_western"
+                                and user_skip(prev_glyph, "luatexcn@xkanjiskip@attr"))
+                        if spec then
+                            D.setfield(g, "width", spec.width)
+                            D.setfield(g, "stretch", spec.stretch)
+                            D.setfield(g, "shrink", spec.shrink)
+                        end
+                        if both_cjk then
                             local z = ziju_of(prev_glyph)
                             if z ~= 0 then
                                 D.setfield(g, "width", D.getfield(g, "width") + z)

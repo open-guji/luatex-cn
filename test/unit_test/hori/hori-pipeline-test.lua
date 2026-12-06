@@ -171,6 +171,33 @@ test_utils.run_test("ziju: attribute width added between hanzi only", function()
     luatexbase.attributes["luatexcn@ziju@attr"] = nil
 end)
 
+-- 用户 kanjiskip / xkanjiskip（luatexja 参数、ctex CJKecglue）
+test_utils.run_test("kanjiskip: user glue replaces inter-hanzi glue, not punctuation", function()
+    luatexbase.attributes["luatexcn@kanjiskip@attr"] = 9902
+    local i = pipeline.register_skip(327680, 65536, 32768)
+    test_utils.assert_eq(pipeline.register_skip(327680, 65536, 32768), i)  -- 去重
+    local a, b, p = glyph(0x4E00), glyph(0x4E8C), glyph(0x3002)
+    for _, n in ipairs({ a, b, p }) do node.direct.set_attribute(n, 9902, i) end
+    local seq = run({ a, b, p })  -- 一二。
+    test_utils.assert_eq(seq[2].width, 327680)
+    test_utils.assert_eq(seq[2].stretch, 65536)
+    test_utils.assert_eq(seq[2].shrink, 32768)
+    for k = 4, #seq do
+        test_utils.assert_true(seq[k].id ~= GLUE or seq[k].width ~= 327680)
+    end
+    luatexbase.attributes["luatexcn@kanjiskip@attr"] = nil
+end)
+
+test_utils.run_test("xkanjiskip: user glue replaces CJK-Western glue", function()
+    luatexbase.attributes["luatexcn@xkanjiskip@attr"] = 9903
+    local i = pipeline.register_skip(655360, 0, 0)
+    local a, l = glyph(0x4E00), glyph(0x61)
+    node.direct.set_attribute(a, 9903, i)
+    local seq = run({ a, l })
+    test_utils.assert_eq(seq[2].width, 655360)
+    luatexbase.attributes["luatexcn@xkanjiskip@attr"] = nil
+end)
+
 test_utils.run_test("word space: stretch clamped so the gap stays <= 1/2 em", function()
     local w = math.floor(0.33 * EM)
     local seq = run({ glyph(0x61), word_space(w, math.floor(0.5 * EM), 0), glyph(0x62) })

@@ -404,4 +404,56 @@ test_utils.run_test("place: records right sub-column tail for a following body m
     end
 end)
 
+-- ============================================================================
+-- Centered single-line note (\单行夹注[居中], issue #247)
+-- ============================================================================
+
+test_utils.run_test("process_sequence: mode 3 puts every node in one centered line (issue #247)", function()
+    local nodes = {}
+    for i = 1, 4 do nodes[i] = make_tf_glyph() end
+    local chunks = textflow.process_sequence(nodes, 20 * GH, 20 * GH, 3, true, nil, nil, 0, GH, nil)
+    test_utils.assert_eq(#chunks, 1)
+    test_utils.assert_eq(#chunks[1].nodes, 4)
+    for i, info in ipairs(chunks[1].nodes) do
+        test_utils.assert_eq(info.sub_col, 0)
+        test_utils.assert_eq(info.relative_row, (i - 1) * GH)
+    end
+    -- one row per character, like a right/left-only note
+    test_utils.assert_eq(chunks[1].rows_used, 4)
+end)
+
+test_utils.run_test("process_sequence: mode 3 ignores left continuation and auto-balance=false (issue #247)", function()
+    local nodes = {}
+    for i = 1, 3 do nodes[i] = make_tf_glyph() end
+    local chunks, final_sub_col = textflow.process_sequence(nodes, 20 * GH, 20 * GH, 3, false, 2, nil, 0, GH, nil)
+    test_utils.assert_eq(chunks[1].nodes[1].sub_col, 0)
+    test_utils.assert_eq(chunks[1].rows_used, 3)  -- body text after it must not overlap
+    test_utils.assert_eq(final_sub_col, nil)
+end)
+
+test_utils.run_test("process_sequence: mode 3 wraps to the next column when full (issue #247)", function()
+    local nodes = {}
+    for i = 1, 5 do nodes[i] = make_tf_glyph() end
+    local chunks = textflow.process_sequence(nodes, 3 * GH, 20 * GH, 3, true, nil, nil, 0, GH, nil)
+    test_utils.assert_eq(#chunks, 2)
+    test_utils.assert_eq(#chunks[1].nodes, 3)
+    test_utils.assert_eq(#chunks[2].nodes, 2)
+end)
+
+test_utils.run_test("place: mode 3 advances the cursor and leaves no pending sub-column (issue #247)", function()
+    local ctx, params, callbacks = make_env({ cur_row = 2, cur_y_sp = 2 * GH })
+    params.textflow_mode = 3
+    local nodes = {}
+    for i = 1, 4 do nodes[i] = make_tf_glyph() end
+    local layout_map = {}
+    textflow._internal.place_textflow_segment(ctx, nodes, layout_map, params, callbacks, nil)
+    test_utils.assert_eq(layout_map[nodes[1]].sub_col, 0)
+    test_utils.assert_eq(layout_map[nodes[1]].y_sp, 2 * GH)
+    test_utils.assert_eq(layout_map[nodes[4]].y_sp, 5 * GH)
+    test_utils.assert_eq(ctx.cur_row, 6)
+    test_utils.assert_eq(ctx.textflow_pending_sub_col, nil)
+    -- a body judou mark after the note goes below its last character
+    test_utils.assert_eq(ctx.textflow_tail_anchor.node, nodes[4])
+end)
+
 print("\nAll textflow tests passed!")

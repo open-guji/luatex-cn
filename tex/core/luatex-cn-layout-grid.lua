@@ -1977,26 +1977,24 @@ local function handle_glyph_node(t, ctx, col_buffer, layout_map, grid_height,
 
         local tail = ctx.textflow_tail_anchor
         if tail and ctx.textflow_tail_next == t then
-            -- Body-text judou mark right after a 夹注 (\夹注{...}。): hang it
-            -- on the note's right sub-column tail, like a note mark there, so
-            -- it sits below the note at the outer edge (issue #240).
+            -- Body-text judou mark right after a 夹注 (\夹注{...}。): it is
+            -- body punctuation, so it keeps the body font size (issue #251).
+            -- It hangs below the note's right sub-column tail (issue #240),
+            -- not on the note's last glyph in the left sub-column: vertically
+            -- it is offset from that tail glyph's cell like a body mark from
+            -- its character, horizontally it is placed in the whole column
+            -- like the other body marks -- with the body font's em offset, a
+            -- right sub-column anchor would push it out of the column.
             local te = tail.entry
             local tail_y_sp = te.y_sp + tail.cell_height
-            -- Size and offset the mark like the note's own marks: its em-based
-            -- offset is resolved against this font, and at body size it would
-            -- be pushed out of the column.
-            if constants.ATTR_DECORATE_FONT and D.getid(tail.node) == constants.GLYPH then
-                D.set_attribute(t, constants.ATTR_DECORATE_FONT, D.getfield(tail.node, "font"))
-            end
             layout_map[t] = {
                 page = te.page,
                 col = te.col,
                 band = te.band,
                 y_sp = tail_y_sp,
                 band_y_offset_sp = te.band_y_offset_sp,
-                sub_col = te.sub_col,
                 cell_height = tail.cell_height,
-                x = te.x,
+                x = h.compute_x(te.col, te.page, ctx),
                 y = h.compute_y(tail_y_sp, te.band_y_offset_sp, ctx),
             }
             return
@@ -2194,6 +2192,7 @@ local function handle_glyph_node(t, ctx, col_buffer, layout_map, grid_height,
         move_to_next_valid_position(ctx, interval, grid_height, indent)
     end
 end
+_internal.handle_glyph_node = handle_glyph_node
 
 --- Flush column buffer: finalize positions and write to layout_map
 -- @param col_buffer (table) Buffer of entries for current column

@@ -64,6 +64,7 @@
 % Band (分栏) mode: divide page into horizontal bands
 \int_new:N \l__luatexcn_content_n_bands_int
 \int_new:N \l__luatexcn_content_tab_stop_int
+\bool_new:N \l__luatexcn_content_tab_stop_run_on_bool
 \tl_new:N \l__luatexcn_content_band_gap_tl
 \tl_new:N \l__luatexcn_content_band_mode_tl
 \tl_new:N \l__luatexcn_content_band_heights_tl
@@ -225,6 +226,10 @@
     % 制表符间距（issue #237）：\制表符 不带参数时，相邻两个制表位相隔的格数
     tab-stop .int_set:N = \l__luatexcn_content_tab_stop_int,
     tab-stop .initial:n = 4,
+    % 制表连排（issue #252）：条目刚好占满到某个制表位时就停在这个制表位，
+    % 下一条目紧接着排，不再跳到下一个制表位留出整段空白。默认 false（跳）。
+    tab-stop-run-on .bool_set:N = \l__luatexcn_content_tab_stop_run_on_bool,
+    tab-stop-run-on .initial:n = false,
 
     % Band (分栏) settings: divide page into horizontal bands
     % Each band contains vertical columns flowing right-to-left
@@ -490,7 +495,9 @@
 % than N cells goes on to the stop after; at a stop already (column start)
 % nothing moves, so a wrapped item never starts a column with blanks.
 % Syntax: \TabStop or \TabStop[N]  (N defaults to the tab-stop key, 4)
-% Encoded as \penalty(10100+N), see constants.PENALTY_TAB_STOP_BASE.
+% Encoded as \penalty(10100+N), see constants.PENALTY_TAB_STOP_BASE; with
+% tab-stop-run-on (制表连排, issue #252) as \penalty(11100+N): an item that
+% exactly fills its cells stays at the stop it reached, no extra gap.
 \NewDocumentCommand{\TabStop}{ O{ \l__luatexcn_content_tab_stop_int } }
   {
     \int_compare:nNnTF { #1 } < { 1 }
@@ -498,7 +505,15 @@
       {
         \int_compare:nNnTF { #1 } > { 899 }
           { \msg_warning:nnn { luatexcn / content } { bad-tab-stop } { #1 } }
-          { \penalty \int_eval:n { 10100 + (#1) } \relax }
+          {
+            \penalty \int_eval:n
+              {
+                \bool_if:NTF \l__luatexcn_content_tab_stop_run_on_bool
+                  { 11100 } { 10100 }
+                + (#1)
+              }
+            \relax
+          }
       }
     \ignorespaces
   }
@@ -729,6 +744,7 @@
     布局模式 .tl_set:N = \l__luatexcn_content_layout_mode_tl,
     忽略空格 .bool_set:N = \l__luatexcn_content_ignore_spaces_bool,
     制表间距 .meta:n = { tab-stop = {#1} },
+    制表连排 .bool_set:N = \l__luatexcn_content_tab_stop_run_on_bool,
     字间隙 .tl_set:N = \l__luatexcn_content_inter_cell_gap_tl,
     字格高 .tl_set:N = \l__luatexcn_content_cell_height_tl,
     字格宽 .tl_set:N = \l__luatexcn_content_cell_width_tl,
@@ -776,6 +792,7 @@
     段間距 .tl_set:N = \l__luatexcn_content_para_spacing_tl,
     數字模式 .bool_set:N = \l__luatexcn_content_digital_mode_bool,
     製表間距 .meta:n = { tab-stop = {#1} },
+    製表連排 .bool_set:N = \l__luatexcn_content_tab_stop_run_on_bool,
     縮進 .tl_set:N = \l__luatexcn_content_indent_tl,
     首行縮進 .tl_set:N = \l__luatexcn_content_first_indent_tl,
     分欄 .int_set:N = \l__luatexcn_content_n_bands_int,
@@ -869,7 +886,7 @@
 \ExplSyntaxOn
 \RequirePackage{shared/luatex-cn-zh-values}
 \luatexcn_zh_values_enable:nn { luatexcn / content }
-  { border , outer-border , horizontal-align , ignore-spaces , auto-column-width , digital-mode , 边框 , 外边框 , 忽略空格 , 自动行宽 , 数字模式 , 邊框 , 外邊框 , 自動行寬 , 數字模式 }
+  { border , outer-border , horizontal-align , ignore-spaces , auto-column-width , digital-mode , tab-stop-run-on , 边框 , 外边框 , 忽略空格 , 自动行宽 , 数字模式 , 制表连排 , 邊框 , 外邊框 , 自動行寬 , 數字模式 , 製表連排 }
 \ExplSyntaxOff
 
 \endinput

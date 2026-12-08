@@ -1,0 +1,25 @@
+% Issue #247: 单行夹注居中对齐，并可设字号
+% https://github.com/open-guji/luatex-cn/issues/247
+%
+% 康平本《伤寒论》的单行注文居中排在列中，字比正文小。原先 \单行夹注 只能
+% 靠右（默认）或靠左，参数位置也只收 left/right，无法再给字号。
+% 现在 \单行夹注[居中]{...} 居中，可与任何夹注 key 并用：
+% \单行夹注[居中, 字号=14pt]{...}；旧写法 \单行夹注[left]{...} 照旧。
+% 四列依次：默认（右）、左、居中、居中+字号+句读；末列注文跨列后仍居中。
+\documentclass{ltc-guji}
+\setmainfont{TW-Kai}
+\关闭分页
+\句读模式
+\judouSetup{ judou-pos = right-bottom, judou-color = red }
+
+\title{单行夹注居中}
+\chapter{单行夹注居中}
+
+\begin{document}
+\begin{正文}
+太陽病\单行夹注{一云頭痛}發熱汗出\par
+太陽病\单行夹注[left]{一云頭痛}發熱汗出\par
+太陽病\单行夹注[居中]{一云頭痛}發熱汗出\par
+太陽之為病，脈浮，頭項強痛而惡寒。\单行夹注[居中, 字号=14pt]{一云惡風。此條為太陽病之提綱，後凡言太陽病者，皆指此脈證而言。}發熱汗出\par
+\end{正文}
+\end{document}

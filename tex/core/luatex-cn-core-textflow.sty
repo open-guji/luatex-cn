@@ -42,6 +42,8 @@
         only-column / left .code:n = { \tl_set:Nn \l_tmpa_tl {2} },
         only-column / right .code:n = { \tl_set:Nn \l_tmpa_tl {1} },
         only-column / none .code:n = { \tl_set:Nn \l_tmpa_tl {0} },
+        % Single line centered in the whole column (issue #247)
+        only-column / center .code:n = { \tl_set:Nn \l_tmpa_tl {3} },
         only-column .initial:n = none,
 
         auto-balance .bool_set:N = \l__luatexcn_textflow_auto_balance_bool,
@@ -169,9 +171,39 @@
         \group_end:
       }
 
-    \NewDocumentCommand{\DanHangJiaZhu}{ O{right} +m }
+    % \DanHangJiaZhu[opts]{text} (单行夹注)
+    % opts: a position word (right 默认 / left / center, 中文 右 / 左 / 居中),
+    % plus any \TextFlow key, e.g. \单行夹注[居中, 字号=20pt]{...} (issue #247).
+    % The old form \单行夹注[left]{...} keeps working.
+    \tl_new:N \l__luatexcn_danhang_pos_tl
+    \clist_new:N \l__luatexcn_danhang_rest_clist
+    \keys_define:nn { luatexcn / danhang }
       {
-        \TextFlow[only-column=#1]{#2}
+        right .code:n = { \tl_set:Nn \l__luatexcn_danhang_pos_tl { right } },
+        left .code:n = { \tl_set:Nn \l__luatexcn_danhang_pos_tl { left } },
+        center .code:n = { \tl_set:Nn \l__luatexcn_danhang_pos_tl { center } },
+        右 .meta:n = { right },
+        居右 .meta:n = { right },
+        左 .meta:n = { left },
+        居左 .meta:n = { left },
+        中 .meta:n = { center },
+        居中 .meta:n = { center },
+      }
+    \NewDocumentCommand{\DanHangJiaZhu}{ O{} +m }
+      {
+        \group_begin:
+        \tl_set:Nn \l__luatexcn_danhang_pos_tl { right }
+        \keys_set_known:nnN { luatexcn / danhang } {#1} \l__luatexcn_danhang_rest_clist
+        \use:e
+          {
+            \exp_not:N \TextFlow
+              [
+                only-column = \l__luatexcn_danhang_pos_tl ,
+                \exp_not:V \l__luatexcn_danhang_rest_clist
+              ]
+          }
+          {#2}
+        \group_end:
       }
 
     % TextFlow Environment - Allows command expansion (e.g., \平抬)

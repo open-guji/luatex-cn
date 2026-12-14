@@ -2,21 +2,23 @@
 # 发新版时在发布说明里写 "fix #xx"，再由发布关闭 issue。
 #
 # 触发方式：
-#   1. PR 合并（主路径）：从 PR 标题、描述、提交信息里找 "Refs/Fixes/Closes/Resolves #N"
+#   1. push 到 main/dev（PR 合并也走这里）：对每个推送的提交查它所属的已合并 PR，
+#      从 PR 标题、描述、提交信息里找 "Refs/Fixes/Closes/Resolves #N"
 #      以及 GitHub 侧栏关联的 issue，统一加 fix-ready。
 #      如果 GitHub 因关闭关键词把 issue 自动关了，这里会重新打开它。
-#   2. 直接 push 到 main/dev（不经 PR 的提交）：只加标签，不改 issue 状态。
-#   3. 发布 Release（草稿被手动 publish 时）：发布说明里 "fix #N / fixes / closes / resolves #N"
+#      不属于任何 PR 的提交只看提交信息，只加标签，不改 issue 状态。
+#   2. 发布 Release（草稿被手动 publish 时）：发布说明里 "fix #N / fixes / closes / resolves #N"
 #      引用的 issue 被关闭，并去掉 fix-ready、留言说明在哪个版本发布。
 #      （GitHub 本身不会因发布说明里的关键词关闭 issue，所以由这里来做。）
 #
-# 用 pull_request_target 而非 pull_request：fork 来的 PR 也能拿到写 issue 的权限。
-# 本 workflow 不 checkout、不执行 PR 里的任何代码，只读 PR 元数据，因此是安全的。
+# 不用 pull_request_target：自 2026-12-02 起 GitHub 在公开仓库默认禁用该事件
+# （https://gh.io/securely-using-pull_request_target#default-policy-for-pull_request_target），
+# 运行直接 startup_failure。也不用 pull_request：fork 来的 PR 拿不到写 issue 的权限。
+# push 事件总在本仓库上下文里运行，fork PR 合并后也能写 issue。
+# 本 workflow 不 checkout、不执行任何代码，只读提交与 PR 元数据。
 name: Add fix-ready label
 
 on:
-  pull_request_target:
-    types: [closed]
   push:
     branches: [main, dev]
   release:
@@ -25,10 +27,11 @@ on:
 permissions:
   issues: write
   pull-requests: read
+  contents: read
 
 jobs:
   label-fixed-issues:
-    if: github.event_name == 'push' || (github.event_name == 'pull_request_target' && github.event.pull_request.merged == true)
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - name: Label referenced issues as fix-ready
@@ -47,20 +50,22 @@ jobs:
               }
             }
 
-            const issues = new Set();
-            let pr = null;
+            // issue 号 -> 引用它的已合并 PR（用于判断是否被合并自动关闭）；直接提交为 null
+            const issues = new Map();
+            const add = (set, pr) => { for (const n of set) if (n !== pr?.number && !issues.get(n)) issues.set(n, pr); };
+            const seenPRs = new Set();
 
-            if (context.eventName === 'pull_request_target') {
-              pr = context.payload.pull_request;
-              collect(pr.title, issues);
-              collect(pr.body, issues);
+            async function collectPR(pr) {
+              const found = new Set();
+              collect(pr.title, found);
+              collect(pr.body, found);
               // 标题末尾的 "(#123)" 也算（本仓库惯例：fix(xxx): 描述 (#197)）
-              for (const m of (pr.title || '').matchAll(/\(#(\d+)\)/g)) issues.add(Number(m[1]));
+              for (const m of (pr.title || '').matchAll(/\(#(\d+)\)/g)) found.add(Number(m[1]));
 
               const commits = await github.paginate(github.rest.pulls.listCommits, {
                 owner, repo, pull_number: pr.number, per_page: 100,
               });
-              for (const c of commits) collect(c.commit.message, issues);
+              for (const c of commits) collect(c.commit.message, found);
 
               // 侧栏 "Development" 里手动关联的 issue
               try {
@@ -70,29 +75,39 @@ jobs:
                        pullRequest(number:$n){ closingIssuesReferences(first:50){ nodes{ number } } }
                      }
                    }`, { owner, repo, n: pr.number });
-                for (const node of q.repository.pullRequest.closingIssuesReferences.nodes) issues.add(node.number);
+                for (const node of q.repository.pullRequest.closingIssuesReferences.nodes) found.add(node.number);
               } catch (e) {
                 core.warning(`closingIssuesReferences 查询失败：${e.message}`);
               }
-            } else {
-              for (const c of context.payload.commits || []) {
-                // 来自已合并 PR 的提交由 PR 事件处理，这里跳过以免重复
-                const { data: prs } = await github.rest.repos.listPullRequestsAssociatedWithCommit({ owner, repo, commit_sha: c.id });
-                if (prs.some(p => p.merged_at)) continue;
-                collect(c.message, issues);
+              add(found, pr);
+            }
+
+            for (const c of context.payload.commits || []) {
+              const { data: prs } = await github.rest.repos.listPullRequestsAssociatedWithCommit({ owner, repo, commit_sha: c.id });
+              const merged = prs.filter(p => p.merged_at);
+              if (merged.length === 0) {
+                const found = new Set();
+                collect(c.message, found);
+                add(found, null);
+                continue;
+              }
+              for (const pr of merged) {
+                if (seenPRs.has(pr.number)) continue;
+                seenPRs.add(pr.number);
+                core.info(`提交 ${c.id.slice(0, 7)} 来自 PR #${pr.number}`);
+                await collectPR(pr);
               }
             }
 
-            issues.delete(pr?.number);
             if (issues.size === 0) {
               core.info('没有找到引用的 issue');
               return;
             }
 
             // 等一下，让 GitHub 先完成关闭关键词触发的自动关闭，再判断是否要重新打开
-            if (pr) await new Promise(r => setTimeout(r, 15000));
+            if (seenPRs.size > 0) await new Promise(r => setTimeout(r, 15000));
 
-            for (const number of issues) {
+            for (const [number, pr] of issues) {
               let issue;
               try {
                 ({ data: issue } = await github.rest.issues.get({ owner, repo, issue_number: number }));

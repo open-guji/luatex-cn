@@ -21,7 +21,8 @@
 -- This module handles textflow (dual-column small notes) logic:
 --   1. Balances textflow nodes across left/right sub-columns.
 --   2. Handles continuous break logic based on remaining space.
---   3. Sets ATTR_JIAZHU_SUB attribute (1: right/first, 2: left/second).
+--   3. Sets ATTR_JIAZHU_SUB attribute (1: right/first, 2: left/second,
+--      0: centered in the whole column, single-line note issue #247).
 --
 -- Main Algorithm:
 --   Given available height H, capacity C = H * 2.
@@ -245,7 +246,7 @@ end
 -- @param textflow_nodes (table) Consecutive textflow node list (direct nodes)
 -- @param available_height_sp (number) Remaining height in current column (sp)
 -- @param column_height_sp (number) Total column height per subsequent column (sp)
--- @param mode (number) Mode: 1=right only, 2=left only, 0=balanced
+-- @param mode (number) Mode: 1=right only, 2=left only, 3=centered single line (issue #247), 0=balanced
 -- @param auto_balance (boolean) Whether to auto-balance last chunk (default true)
 -- @param start_sub_col (number|nil) Starting sub-column (1=right, 2=left), nil means start fresh
 -- @param start_row_offset (number|nil) Starting row offset when continuing (unused, kept for API compat)
@@ -264,15 +265,22 @@ function textflow.process_sequence(textflow_nodes, available_height_sp, column_h
     first_sub_extra_sp = first_sub_extra_sp or 0
     global_gh = global_gh or 655360  -- fallback 10pt
 
+    -- Mode 1: Right only, Mode 2: Left only, Mode 3: centered single line, Other: Balanced
+    local is_center = (mode == 3)
+    local is_single_column = (mode == 1 or mode == 2 or is_center)
+    -- A centered note fills the whole column: it never continues another
+    -- note's left sub-column, and nothing continues next to it.
+    if is_center then
+        start_sub_col = nil
+        auto_balance = true
+    end
+
     -- Track sub-column continuation state
     local continue_on_left = (start_sub_col == 2)
 
     local chunks = {}
     local current_idx = 1
     local first_chunk = true
-
-    -- Mode 1: Right only, Mode 2: Left only, Other: Balanced
-    local is_single_column = (mode == 1 or mode == 2)
 
     while current_idx <= total_nodes do
         -- h_sp: available sub-column height for this chunk
@@ -404,7 +412,9 @@ function textflow.process_sequence(textflow_nodes, available_height_sp, column_h
         -- Right sub-column nodes
         for _, info in ipairs(right_nodes_info) do
             local n = textflow_nodes[info.idx]
-            local sub_col = 1
+            -- sub_col 0: textflow glyph that is centered in the whole column
+            -- like body text (single-line note, align=center, issue #247)
+            local sub_col = is_center and 0 or 1
             D.set_attribute(n, constants.ATTR_JIAZHU_SUB, sub_col)
             table.insert(chunk_nodes, {
                 node = n,
@@ -646,6 +656,11 @@ local function place_textflow_segment(ctx, nodes, layout_map, params, callbacks,
     if style and style.auto_balance == false then
         auto_balance = false
     end
+    -- Centered single-line note (mode 3) takes the whole column width, so
+    -- there is no sub-column for a following note to continue in.
+    if params.textflow_mode == 3 then
+        auto_balance = true
+    end
 
     -- Get continuation state from ctx (if available)
     local start_sub_col = nil
@@ -808,7 +823,7 @@ local function place_textflow_segment(ctx, nodes, layout_map, params, callbacks,
             -- follows the note is drawn at its right-bottom, i.e. at the
             -- outer edge below the note, instead of on the note's last glyph
             -- in the left sub-column where it covers the right one (#240).
-            if not is_tb_block and (node_info.sub_col == nil or node_info.sub_col == 1) then
+            if not is_tb_block and (node_info.sub_col == nil or node_info.sub_col <= 1) then
                 local tail = ctx.textflow_tail_anchor
                 if not tail or tail.chunk ~= chunk or entry.y_sp >= tail.entry.y_sp then
                     ctx.textflow_tail_anchor = { entry = entry, cell_height = node_cell_h, chunk = chunk,

@@ -321,6 +321,42 @@ function judou.handle_none_mode(head, t, ptype, last_visible)
     return head, D.getnext(t), t -- Return t as last_visible if not ptype
 end
 
+--- Body glyph a body-text judou mark right after a 夹注 belongs to.
+-- In \夹注{...}，the 「，」 is body punctuation that ends the body phrase
+-- before the note, so its mark goes on the last body character before the
+-- note, as if written 背第三椎之傍，\夹注{...} (issue #251).
+-- @param t (direct node) The punctuation glyph
+-- @param last_visible (direct node) The anchor it would otherwise get
+-- @return (direct node|nil) The body glyph, or nil to keep last_visible
+local function body_anchor_before_note(t, last_visible)
+    if not constants.ATTR_JIAZHU then return nil end
+    if D.get_attribute(t, constants.ATTR_JIAZHU) == 1 then return nil end
+    if D.getid(last_visible) ~= constants.GLYPH
+        or D.get_attribute(last_visible, constants.ATTR_JIAZHU) ~= 1 then
+        return nil
+    end
+    local n = D.getprev(last_visible)
+    while n do
+        local id = D.getid(n)
+        if D.get_attribute(n, constants.ATTR_JIAZHU) == 1 then
+            -- still inside the note
+        elseif id == constants.GLYPH then
+            if (D.get_attribute(n, constants.ATTR_DECORATE_ID) or 0) == 0 then
+                return n
+            end
+        elseif id == constants.PENALTY then
+            -- A forced break (paragraph / column / page) ends the search: the
+            -- note opens its line, there is no body character to attach to.
+            if D.getfield(n, "penalty") <= -10000 then return nil end
+        elseif id ~= constants.GLUE and id ~= constants.KERN
+            and id ~= constants.WHATSIT then
+            return nil
+        end
+        n = D.getprev(n)
+    end
+    return nil
+end
+
 --- Handle punctuation replacement in 'judou' mode
 -- @param head (direct node) Node list head
 -- @param t (direct node) Current glyph node
@@ -386,6 +422,10 @@ function judou.handle_judou_mode(head, t, ptype, last_visible)
             local marker = judou.create_judou_decorate_marker(replacement_code, font_id)
 
             if marker then
+                local body_anchor = body_anchor_before_note(t, last_visible)
+                if body_anchor then
+                    last_visible = body_anchor
+                end
                 -- The marker belongs to whatever text the punctuation was in,
                 -- not to its anchor glyph: a body-text 。 right after \夹注
                 -- anchors on the note's last glyph, yet it is body punctuation

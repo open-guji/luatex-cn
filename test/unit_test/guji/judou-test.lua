@@ -165,4 +165,42 @@ test_utils.run_test("flatten: PUA vert-substituted 。，recognised via tounicod
     test_utils.assert_eq(left[2], 0x5730)
 end)
 
+-- Issue #251: 背第三椎之傍\夹注{...}，以 — the 「，」 is body text; its mark
+-- goes on 傍 (the last body character before the note), not after the note.
+local function judou_chain(spec)
+    local constants = require("core.luatex-cn-constants")
+    local D = node.direct
+    local nodes = {}
+    for i, it in ipairs(spec) do
+        local g = test_utils.make_glyph(it[1], 1)
+        if it[2] then D.set_attribute(g, constants.ATTR_JIAZHU, 1) end
+        nodes[i] = g
+    end
+    for i = 1, #nodes - 1 do nodes[i].next = nodes[i + 1]; nodes[i + 1].prev = nodes[i] end
+    local out = judou.flatten(nodes[1], {}, { mode = "judou" })
+    local seq = {}
+    local n = out
+    while n do
+        local dec = D.get_attribute(n, constants.ATTR_DECORATE_ID) or 0
+        seq[#seq + 1] = dec > 0 and "mark" or utf8.char(n.char)
+        n = n.next
+    end
+    return table.concat(seq, " ")
+end
+
+test_utils.run_test("flatten: body judou right after 夹注 marks the body char before it (#251)", function()
+    local s = judou_chain({ { 0x508D }, { 0x9748, true }, { 0x4F5C, true }, { 0xFF0C }, { 0x4EE5 } })
+    test_utils.assert_eq(s, "傍 mark 靈 作 以")
+end)
+
+test_utils.run_test("flatten: the note's own judou stays on the note (#251)", function()
+    local s = judou_chain({ { 0x508D }, { 0x9748, true }, { 0xFF0C, true }, { 0x4F5C, true }, { 0x4EE5 } })
+    test_utils.assert_eq(s, "傍 靈 mark 作 以")
+end)
+
+test_utils.run_test("flatten: note with no body char before it keeps the mark after it (#251)", function()
+    local s = judou_chain({ { 0x9748, true }, { 0x4F5C, true }, { 0xFF0C }, { 0x4EE5 } })
+    test_utils.assert_eq(s, "靈 作 mark 以")
+end)
+
 print("\nAll guji/judou-test tests passed!")

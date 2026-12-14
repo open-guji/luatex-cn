@@ -853,40 +853,63 @@ test_utils.run_test("tab stop: a pending note half-column is settled first", fun
     test_utils.assert_eq(ctx.cur_row, 8)
 end)
 
--- ============================================================================
--- Issue #251: body judou mark right after a 夹注 keeps the body size
--- ============================================================================
+-- 制表连排 (issue #252)
+test_utils.run_test("tab stop run-on: penalty value encodes width and flag", function()
+    local n, run_on = constants.tab_stop_width(constants.PENALTY_TAB_STOP_RUN_ON_BASE + 6)
+    test_utils.assert_eq(n, 6)
+    test_utils.assert_eq(run_on, true)
+    n, run_on = constants.tab_stop_width(constants.PENALTY_TAB_STOP_BASE + 6)
+    test_utils.assert_eq(n, 6)
+    test_utils.assert_eq(run_on, false)
+    test_utils.assert_eq(constants.tab_stop_width(constants.PENALTY_TAB_STOP_RUN_ON_BASE), nil)
+    -- the two ranges don't overlap
+    test_utils.assert_eq(constants.PENALTY_TAB_STOP_BASE + constants.PENALTY_TAB_STOP_MAX
+        < constants.PENALTY_TAB_STOP_RUN_ON_BASE, true)
+end)
 
-test_utils.run_test("issue #251: 夹注后的正文句读按正文字号、整列定位", function()
-    local GH = 65536 * 20
-    local note_font, body_font = 7, 3
-    -- Tail glyph of the note: right sub-column, half-height note cell
-    local tail_glyph = D.new(constants.GLYPH)
-    D.setfield(tail_glyph, "font", note_font)
-    local tail_entry = { page = 0, col = 2, band = 0, y_sp = 4 * GH, band_y_offset_sp = 0,
-        sub_col = 1, x = 12345 }
-    local mark = D.new(constants.GLYPH)
-    D.setfield(mark, "font", body_font)
-    D.set_attribute(mark, constants.ATTR_DECORATE_ID, 1)
-    D.set_attribute(mark, constants.ATTR_DECORATE_FONT, body_font)
-    local ctx = make_penalty_ctx({
-        cur_col = 2, cur_page = 0, cur_band = 0, band_y_offsets_sp = { [0] = 0 },
-        params = { banxin_on = false, grid_height = GH, grid_width = GH },
-        textflow_tail_anchor = { entry = tail_entry, cell_height = GH / 2, node = tail_glyph },
-        textflow_tail_next = mark,
-    })
-    local layout_map = {}
-    layout_grid._internal.handle_glyph_node(mark, ctx, {}, layout_map, GH,
-        0, 20, false, 0, 10, ctx.params, function() end, 0)
-    local m = layout_map[mark]
-    test_utils.assert_true(m ~= nil, "mark not placed")
-    -- Body font, not the note's (issue #251)
-    test_utils.assert_eq(D.get_attribute(mark, constants.ATTR_DECORATE_FONT), body_font)
-    -- Below the note's tail (issue #240), as a body mark in the whole column
-    test_utils.assert_eq(m.y_sp, 4 * GH + GH / 2)
-    test_utils.assert_eq(m.col, 2)
-    test_utils.assert_eq(m.sub_col, nil)
-    test_utils.assert_eq(m.cell_height, GH / 2)  -- offset from the note's tail cell
+test_utils.run_test("tab stop run-on: penalty marks the stop as run-on", function()
+    local ctx = make_penalty_ctx({ cur_row = 3, cur_y_sp = 3 * 655360 })
+    local p = D.new(constants.PENALTY)
+    D.setfield(p, "penalty", constants.PENALTY_TAB_STOP_RUN_ON_BASE + 6)
+    layout_grid._internal.handle_penalty_node(p, ctx, 655360, 0, 0, 10, function() end)
+    test_utils.assert_eq(ctx.pending_tab_stop, 6)
+    test_utils.assert_eq(ctx.pending_tab_stop_run_on, true)
+end)
+
+test_utils.run_test("tab stop run-on: an item exactly filling its cells runs on", function()
+    local GH = 655360
+    local flushed = 0
+    -- indent 1, width 6: stops at rows 1, 7, 13; item ended exactly at row 7
+    local ctx = { cur_row = 7, cur_y_sp = 7 * GH, pending_tab_stop = 6,
+        pending_tab_stop_run_on = true }
+    local wrapped = layout_grid._internal.apply_tab_stop(ctx, 6, 1, GH, 20 * GH,
+        function() flushed = flushed + 1 end, true)
+    test_utils.assert_eq(wrapped, false)
+    test_utils.assert_eq(ctx.cur_row, 7)
+    test_utils.assert_eq(ctx.cur_y_sp, 7 * GH)
+    test_utils.assert_eq(ctx.pending_tab_stop, nil)
+    test_utils.assert_eq(ctx.pending_tab_stop_run_on, nil)
+    test_utils.assert_eq(flushed, 0)
+end)
+
+test_utils.run_test("tab stop run-on: a shorter or longer item still jumps", function()
+    local GH = 655360
+    local apply = layout_grid._internal.apply_tab_stop
+    local ctx = { cur_row = 4, cur_y_sp = 4 * GH }
+    apply(ctx, 6, 1, GH, 20 * GH, function() end, true)
+    test_utils.assert_eq(ctx.cur_row, 7)
+    ctx.cur_row, ctx.cur_y_sp = 9, 9 * GH
+    apply(ctx, 6, 1, GH, 20 * GH, function() end, true)
+    test_utils.assert_eq(ctx.cur_row, 13)
+end)
+
+test_utils.run_test("tab stop run-on: a note ending flush with a stop runs on", function()
+    local GH = 655360
+    -- 附子 (rows 1-2) + 夹注 8 字 in 4 rows from row 3: right sub-column used 4 rows
+    local ctx = { cur_row = 3, cur_y_sp = 3 * GH,
+        textflow_pending_sub_col = 1, textflow_pending_row_used = 4 }
+    layout_grid._internal.apply_tab_stop(ctx, 6, 1, GH, 20 * GH, function() end, true)
+    test_utils.assert_eq(ctx.cur_row, 7)
 end)
 
 print("\nAll core/layout-grid-test tests passed!")

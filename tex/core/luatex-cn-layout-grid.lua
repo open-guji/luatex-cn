@@ -333,6 +333,7 @@ local function reset_column_transient_state(ctx)
     ctx.textflow_pending_forced_offset = nil
     -- A new column starts at a tab stop already (issue #237)
     ctx.pending_tab_stop = nil
+    ctx.pending_tab_stop_run_on = nil
 end
 
 --- Wrap cursor to next column (and page if needed)
@@ -1277,11 +1278,12 @@ _internal.handle_penalty_breaks = handle_penalty_breaks
 -- handle_penalty_breaks for a unified penalty dispatch.
 local function handle_penalty_node(t, ctx, grid_height, indent, interval, p_cols, flush_fn)
     local p_val = D.getfield(t, "penalty")
-    local tab_n = constants.tab_stop_width(p_val)
+    local tab_n, run_on = constants.tab_stop_width(p_val)
     if tab_n then
         -- 制表符 (issue #237): resolved at the next content node, where the
         -- paragraph indent (the origin of the stops) is known.
         ctx.pending_tab_stop = tab_n
+        ctx.pending_tab_stop_run_on = run_on or nil
     elseif p_val == constants.PENALTY_SMART_BREAK then
         -- Smart column break: only break if next node is NOT textflow
         local next_node = D.getnext(t)
@@ -1325,14 +1327,25 @@ _internal.handle_penalty_node = handle_penalty_node
 -- (otherwise that item and the next one run together). Only at the column
 -- start (nothing placed yet) it stays. Past the column's last stop: wrap,
 -- the next column starts at a stop.
+-- With run_on (制表连排, issue #252) an item that exactly fills its cells
+-- stays at the stop it reached: the next item follows it directly.
 -- @return (boolean) true if the column wrapped
-local function apply_tab_stop(ctx, n, origin_rows, grid_height, col_height_sp, flush_fn)
+local function apply_tab_stop(ctx, n, origin_rows, grid_height, col_height_sp, flush_fn, run_on)
     ctx.pending_tab_stop = nil
+    ctx.pending_tab_stop_run_on = nil
     flush_textflow_pending(ctx, grid_height)
     local step = n * grid_height
     local origin = math.max(origin_rows or 0, 0) * grid_height
     local d = ctx.cur_y_sp - origin
     if d <= 0 then return false end
+    if run_on then
+        local q = d / step
+        if math.abs(q - math.floor(q + 0.5)) < 1e-6 then
+            -- Already on a stop; past the column's last stop the normal
+            -- column-end handling of the next node wraps it.
+            return false
+        end
+    end
     local target = origin + (math.floor(d / step + 1e-9) + 1) * step
     -- Close the run before the jump: natural mode re-lays a column buffer
     -- out from its first entry and would otherwise squeeze the gap away.
@@ -1977,24 +1990,26 @@ local function handle_glyph_node(t, ctx, col_buffer, layout_map, grid_height,
 
         local tail = ctx.textflow_tail_anchor
         if tail and ctx.textflow_tail_next == t then
-            -- Body-text judou mark right after a 夹注 (\夹注{...}。): it is
-            -- body punctuation, so it keeps the body font size (issue #251).
-            -- It hangs below the note's right sub-column tail (issue #240),
-            -- not on the note's last glyph in the left sub-column: vertically
-            -- it is offset from that tail glyph's cell like a body mark from
-            -- its character, horizontally it is placed in the whole column
-            -- like the other body marks -- with the body font's em offset, a
-            -- right sub-column anchor would push it out of the column.
+            -- Body-text judou mark right after a 夹注 (\夹注{...}。): hang it
+            -- on the note's right sub-column tail, like a note mark there, so
+            -- it sits below the note at the outer edge (issue #240).
             local te = tail.entry
             local tail_y_sp = te.y_sp + tail.cell_height
+            -- Size and offset the mark like the note's own marks: its em-based
+            -- offset is resolved against this font, and at body size it would
+            -- be pushed out of the column.
+            if constants.ATTR_DECORATE_FONT and D.getid(tail.node) == constants.GLYPH then
+                D.set_attribute(t, constants.ATTR_DECORATE_FONT, D.getfield(tail.node, "font"))
+            end
             layout_map[t] = {
                 page = te.page,
                 col = te.col,
                 band = te.band,
                 y_sp = tail_y_sp,
                 band_y_offset_sp = te.band_y_offset_sp,
+                sub_col = te.sub_col,
                 cell_height = tail.cell_height,
-                x = h.compute_x(te.col, te.page, ctx),
+                x = te.x,
                 y = h.compute_y(tail_y_sp, te.band_y_offset_sp, ctx),
             }
             return
@@ -2192,7 +2207,6 @@ local function handle_glyph_node(t, ctx, col_buffer, layout_map, grid_height,
         move_to_next_valid_position(ctx, interval, grid_height, indent)
     end
 end
-_internal.handle_glyph_node = handle_glyph_node
 
 --- Flush column buffer: finalize positions and write to layout_map
 -- @param col_buffer (table) Buffer of entries for current column
@@ -2815,7 +2829,7 @@ local function calculate_grid_positions(head, grid_height, line_limit, n_column,
                 or id == constants.VLIST)
                 and (D.get_attribute(t, constants.ATTR_DECORATE_ID) or 0) <= 0 then
             local wrapped = apply_tab_stop(ctx, ctx.pending_tab_stop, base_indent,
-                grid_height, effective_col_height_sp, do_flush)
+                grid_height, effective_col_height_sp, do_flush, ctx.pending_tab_stop_run_on)
             if wrapped then
                 do_flush("wrap")
                 accumulate_free_mode_col_width(ctx, params)

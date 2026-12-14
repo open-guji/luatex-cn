@@ -853,4 +853,63 @@ test_utils.run_test("tab stop: a pending note half-column is settled first", fun
     test_utils.assert_eq(ctx.cur_row, 8)
 end)
 
+-- 制表连排 (issue #252)
+test_utils.run_test("tab stop run-on: penalty value encodes width and flag", function()
+    local n, run_on = constants.tab_stop_width(constants.PENALTY_TAB_STOP_RUN_ON_BASE + 6)
+    test_utils.assert_eq(n, 6)
+    test_utils.assert_eq(run_on, true)
+    n, run_on = constants.tab_stop_width(constants.PENALTY_TAB_STOP_BASE + 6)
+    test_utils.assert_eq(n, 6)
+    test_utils.assert_eq(run_on, false)
+    test_utils.assert_eq(constants.tab_stop_width(constants.PENALTY_TAB_STOP_RUN_ON_BASE), nil)
+    -- the two ranges don't overlap
+    test_utils.assert_eq(constants.PENALTY_TAB_STOP_BASE + constants.PENALTY_TAB_STOP_MAX
+        < constants.PENALTY_TAB_STOP_RUN_ON_BASE, true)
+end)
+
+test_utils.run_test("tab stop run-on: penalty marks the stop as run-on", function()
+    local ctx = make_penalty_ctx({ cur_row = 3, cur_y_sp = 3 * 655360 })
+    local p = D.new(constants.PENALTY)
+    D.setfield(p, "penalty", constants.PENALTY_TAB_STOP_RUN_ON_BASE + 6)
+    layout_grid._internal.handle_penalty_node(p, ctx, 655360, 0, 0, 10, function() end)
+    test_utils.assert_eq(ctx.pending_tab_stop, 6)
+    test_utils.assert_eq(ctx.pending_tab_stop_run_on, true)
+end)
+
+test_utils.run_test("tab stop run-on: an item exactly filling its cells runs on", function()
+    local GH = 655360
+    local flushed = 0
+    -- indent 1, width 6: stops at rows 1, 7, 13; item ended exactly at row 7
+    local ctx = { cur_row = 7, cur_y_sp = 7 * GH, pending_tab_stop = 6,
+        pending_tab_stop_run_on = true }
+    local wrapped = layout_grid._internal.apply_tab_stop(ctx, 6, 1, GH, 20 * GH,
+        function() flushed = flushed + 1 end, true)
+    test_utils.assert_eq(wrapped, false)
+    test_utils.assert_eq(ctx.cur_row, 7)
+    test_utils.assert_eq(ctx.cur_y_sp, 7 * GH)
+    test_utils.assert_eq(ctx.pending_tab_stop, nil)
+    test_utils.assert_eq(ctx.pending_tab_stop_run_on, nil)
+    test_utils.assert_eq(flushed, 0)
+end)
+
+test_utils.run_test("tab stop run-on: a shorter or longer item still jumps", function()
+    local GH = 655360
+    local apply = layout_grid._internal.apply_tab_stop
+    local ctx = { cur_row = 4, cur_y_sp = 4 * GH }
+    apply(ctx, 6, 1, GH, 20 * GH, function() end, true)
+    test_utils.assert_eq(ctx.cur_row, 7)
+    ctx.cur_row, ctx.cur_y_sp = 9, 9 * GH
+    apply(ctx, 6, 1, GH, 20 * GH, function() end, true)
+    test_utils.assert_eq(ctx.cur_row, 13)
+end)
+
+test_utils.run_test("tab stop run-on: a note ending flush with a stop runs on", function()
+    local GH = 655360
+    -- 附子 (rows 1-2) + 夹注 8 字 in 4 rows from row 3: right sub-column used 4 rows
+    local ctx = { cur_row = 3, cur_y_sp = 3 * GH,
+        textflow_pending_sub_col = 1, textflow_pending_row_used = 4 }
+    layout_grid._internal.apply_tab_stop(ctx, 6, 1, GH, 20 * GH, function() end, true)
+    test_utils.assert_eq(ctx.cur_row, 7)
+end)
+
 print("\nAll core/layout-grid-test tests passed!")

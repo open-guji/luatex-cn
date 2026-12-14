@@ -701,14 +701,22 @@ constants.PENALTY_BLANK_PAGE_PLAIN = -10012
 --- Used by: \制表符[N] / \TabStop[N]
 constants.PENALTY_TAB_STOP_BASE = 10100
 constants.PENALTY_TAB_STOP_MAX = 899
+--- Same tab stop with 制表连排 / tab-stop-run-on (issue #252): an item that
+--- exactly fills its cells stays at the stop it reached, so the next item
+--- follows it directly (no extra gap). Encoded as this base + N.
+constants.PENALTY_TAB_STOP_RUN_ON_BASE = 11100
 
 --- Decode a tab-stop penalty value.
 -- @param p_val (number) Penalty value
 -- @return (number|nil) Tab width in cells, or nil if not a tab stop
+-- @return (boolean|nil) true if the stop is run-on (issue #252)
 function constants.tab_stop_width(p_val)
     if type(p_val) ~= "number" then return nil end
+    local max = constants.PENALTY_TAB_STOP_MAX
     local n = p_val - constants.PENALTY_TAB_STOP_BASE
-    if n >= 1 and n <= constants.PENALTY_TAB_STOP_MAX then return n end
+    if n >= 1 and n <= max then return n, false end
+    n = p_val - constants.PENALTY_TAB_STOP_RUN_ON_BASE
+    if n >= 1 and n <= max then return n, true end
     return nil
 end
 

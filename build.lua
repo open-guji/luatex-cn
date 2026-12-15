@@ -97,6 +97,9 @@ local translation_map = {
   ["线装书封面"] = "thread-bound-cover",
   ["封面.tex"] = "cover.tex",
   ["封面.pdf"] = "cover.pdf",
+  ["现代横排·ctex迁移"] = "modern-horizontal-ctex-migration",
+  ["迁移示例.tex"] = "ctex-migration.tex",
+  ["迁移示例.pdf"] = "ctex-migration.pdf",
 }
 
 -- Check if string contains Chinese characters

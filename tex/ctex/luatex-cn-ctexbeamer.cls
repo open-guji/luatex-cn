@@ -18,7 +18,7 @@
 
 \NeedsTeXFormat{LaTeX2e}
 \RequirePackage{expl3}
-\ProvidesExplClass {luatex-cn-ctexbeamer} {2026/12/06} {0.4.6}
+\ProvidesExplClass {luatex-cn-ctexbeamer} {2026/12/15} {0.5.0}
   {luatex-cn substitute for ctexbeamer}
 % 以替身的文件名登记（否则 LaTeX 警告类名与文件名不符），再记一份 ctexbeamer，
 % \@ifclassloaded{ctexbeamer} 照常为真

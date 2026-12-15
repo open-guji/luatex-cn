@@ -2,7 +2,7 @@
 
 本项目的所有重大更改都将记录在此文件中。
 
-## [0.5.0] - 2026-12-15
+## [0.4.7] - 2026-12-15
 
 新增：
 - ctex 兼容：已有 ctex 文档在 `\documentclass` 前加一行 `\RequirePackage{luatex-cn}` 即可用 LuaLaTeX 编译；支持中西文字体分流、fontset、`zihao`／`linespread`／`punct`／`space` 等选项、`\ctexset`、`\zihao`、`\ziju`、分区备用字体与 luatexja 用户接口

@@ -18,7 +18,7 @@
 
 \NeedsTeXFormat{LaTeX2e}
 \RequirePackage{expl3}
-\ProvidesExplClass {luatex-cn-ctexart} {2026/12/15} {0.5.0}
+\ProvidesExplClass {luatex-cn-ctexart} {2026/12/15} {0.4.7}
   {luatex-cn substitute for ctexart}
 % 以替身的文件名登记（否则 LaTeX 警告类名与文件名不符），再记一份 ctexart，
 % \@ifclassloaded{ctexart} 照常为真

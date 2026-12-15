@@ -1,0 +1,28 @@
+% Copyright 2026 Open-Guji (https://github.com/open-guji)
+%
+% Licensed under the Apache License, Version 2.0 (the "License");
+% you may not use this file except in compliance with the License.
+% You may obtain a copy of the License at
+%
+%     http://www.apache.org/licenses/LICENSE-2.0
+%
+% Unless required by applicable law or agreed to in writing, software
+% distributed under the License is distributed on an "AS IS" BASIS,
+% WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+% See the License for the specific language governing permissions and
+% limitations under the License.
+%
+%
+% luatex-cn-luatexja-preset-shim.sty — luatexja-preset.sty 的替身（见 luatex-cn-luatexja-shim.def）。
+
+\NeedsTeXFormat{LaTeX2e}
+\RequirePackage{expl3}
+\ProvidesExplPackage {luatex-cn-luatexja-preset-shim} {2026/12/15} {0.4.7}
+  {luatex-cn substitute for luatexja-preset}
+% 以替身的文件名登记（否则 LaTeX 警告包名与文件名不符），再记一份 luatexja-preset，
+% \@ifpackageloaded{luatexja-preset} 照常为真
+\cs_gset_eq:cc { ver@luatexja-preset.sty } { ver@luatex-cn-luatexja-preset-shim.sty }
+\RequirePackage { luatexja-fontspec }
+\file_input:n { luatex-cn-luatexja-shim.def }
+
+\endinput

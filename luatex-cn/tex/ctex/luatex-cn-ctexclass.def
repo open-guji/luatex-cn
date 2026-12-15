@@ -1,0 +1,97 @@
+% Copyright 2026 Open-Guji (https://github.com/open-guji)
+%
+% Licensed under the Apache License, Version 2.0 (the "License");
+% you may not use this file except in compliance with the License.
+% You may obtain a copy of the License at
+%
+%     http://www.apache.org/licenses/LICENSE-2.0
+%
+% Unless required by applicable law or agreed to in writing, software
+% distributed under the License is distributed on an "AS IS" BASIS,
+% WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+% See the License for the specific language governing permissions and
+% limitations under the License.
+%
+% luatex-cn-ctexclass.def — ctexart / ctexrep / ctexbook / ctexbeamer 的替身
+% 文档类的共用部分（由 luatex-cn-ctex*.cls 读入，#1 = 标准类名）。
+%
+% 同 ctex 的文档类：类选项里 ctex 认识的（fontset、zihao、heading……）交给
+% luatex-cn，其余交给标准类；zihao=5（中文方案默认）给标准类 10pt，
+% zihao=-4 给 12pt；标准类之上载入 luatex-cn，标题用 ctexheading（同 ctex，
+% beamer 也用它）。
+
+\cs_new_protected:Npn \luatexcn_ctexclass_load:n #1
+  {
+    \clist_clear:N \l__luatexcn_ctexclass_std_clist
+    \clist_clear:N \l__luatexcn_ctexclass_ctex_clist
+    \tl_set:Nn \l__luatexcn_ctexclass_zihao_tl { default }
+    \tl_set:Nn \l__luatexcn_ctexclass_scheme_tl { chinese }
+    \bool_set_false:N \l__luatexcn_ctexclass_pt_bool
+    \clist_set:Nx \l__luatexcn_ctexclass_opts_clist
+      {
+        \cs_if_exist:cT { opt@ \@currname . \@currext }
+          { \use:c { opt@ \@currname . \@currext } }
+      }
+    \clist_map_inline:Nn \l__luatexcn_ctexclass_opts_clist
+      { \__luatexcn_ctexclass_sort:w ##1 = = \q_stop {##1} }
+    \str_case:Vn \l__luatexcn_ctexclass_zihao_tl
+      {
+        { 5 } { \clist_put_right:Nn \l__luatexcn_ctexclass_std_clist { 10pt } }
+        { -4 } { \clist_put_right:Nn \l__luatexcn_ctexclass_std_clist { 12pt } }
+        { default }
+          {
+            \bool_lazy_and:nnT
+              { ! \l__luatexcn_ctexclass_pt_bool }
+              { \str_if_eq_p:Vn \l__luatexcn_ctexclass_scheme_tl { chinese } }
+              { \clist_put_right:Nn \l__luatexcn_ctexclass_std_clist { 10pt } }
+          }
+      }
+    \use:x
+      {
+        \exp_not:N \LoadClass
+          [ \exp_not:V \l__luatexcn_ctexclass_std_clist ] {#1}
+      }
+    % 预载时的选项在前，类选项在后（后者优先）
+    \tl_if_exist:NT \g_luatexcn_preclass_options_tl
+      {
+        \clist_put_left:NV \l__luatexcn_ctexclass_ctex_clist
+          \g_luatexcn_preclass_options_tl
+      }
+    \clist_put_left:Nn \l__luatexcn_ctexclass_ctex_clist { heading }
+    \exp_args:NV \PassOptionsToPackage \l__luatexcn_ctexclass_ctex_clist { luatex-cn }
+    \RequirePackage { luatex-cn }
+  }
+\clist_new:N \l__luatexcn_ctexclass_std_clist
+\clist_new:N \l__luatexcn_ctexclass_ctex_clist
+\clist_new:N \l__luatexcn_ctexclass_opts_clist
+\tl_new:N \l__luatexcn_ctexclass_zihao_tl
+\tl_new:N \l__luatexcn_ctexclass_scheme_tl
+\tl_new:N \l__luatexcn_ctexclass_key_tl
+\bool_new:N \l__luatexcn_ctexclass_pt_bool
+
+% #1 = 键名，#2 = 值（无值时为空），#4 = 整个选项
+\cs_new_protected:Npn \__luatexcn_ctexclass_sort:w #1 = #2 = #3 \q_stop #4
+  {
+    \tl_set:Nx \l__luatexcn_ctexclass_key_tl { \tl_trim_spaces:n {#1} }
+    \clist_if_in:NVTF \c_luatexcn_ctex_option_names_clist \l__luatexcn_ctexclass_key_tl
+      {
+        \clist_put_right:Nn \l__luatexcn_ctexclass_ctex_clist {#4}
+        \str_case:Vn \l__luatexcn_ctexclass_key_tl
+          {
+            { zihao }
+              { \tl_set:Nx \l__luatexcn_ctexclass_zihao_tl { \tl_trim_spaces:n {#2} } }
+            { c5size } { \tl_set:Nn \l__luatexcn_ctexclass_zihao_tl { 5 } }
+            { cs4size } { \tl_set:Nn \l__luatexcn_ctexclass_zihao_tl { -4 } }
+            { scheme }
+              { \tl_set:Nx \l__luatexcn_ctexclass_scheme_tl { \tl_trim_spaces:n {#2} } }
+          }
+        \tl_if_in:nnT { 8pt 9pt 10pt 11pt 12pt 14pt 17pt 20pt 25pt 30pt 36pt 48pt 60pt }
+          {#1}
+          {
+            \bool_set_true:N \l__luatexcn_ctexclass_pt_bool
+            \clist_put_right:Nn \l__luatexcn_ctexclass_std_clist {#4}
+          }
+      }
+      { \clist_put_right:Nn \l__luatexcn_ctexclass_std_clist {#4} }
+  }
+\cs_generate_variant:Nn \clist_if_in:NnTF { NV }

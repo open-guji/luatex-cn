@@ -1,0 +1,35 @@
+% Copyright 2026 Open-Guji (https://github.com/open-guji)
+%
+% Licensed under the Apache License, Version 2.0 (the "License");
+% you may not use this file except in compliance with the License.
+% You may obtain a copy of the License at
+%
+%     http://www.apache.org/licenses/LICENSE-2.0
+%
+% Unless required by applicable law or agreed to in writing, software
+% distributed under the License is distributed on an "AS IS" BASIS,
+% WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+% See the License for the specific language governing permissions and
+% limitations under the License.
+%
+%
+% luatex-cn-luatexja-shim.def — luatexja / luatexja-fontspec / luatexja-preset
+% 的替身共用部分（由 luatex-cn-luatexja*-shim.sty 读入）。
+%
+% 文档在 \documentclass 之前写了 \RequirePackage{luatex-cn} 时，luatex-cn.sty
+% 用 \declare@file@substitution 把这三个宏包换成替身：按 luatexja 的习惯以
+% scheme=plain 载入 luatex-cn（不改字号行距、不改标题与名称），luatexja 的
+% 用户命令（\ltjsetparameter、\setmainjfont……）由 luatex-cn 提供。宏包名
+% 仍是原名（\@ifpackageloaded{luatexja} 照常为真）。宏包选项（如 preset 的
+% 字体预设名）不处理。文档自己用 ctex 时，以先载入的为准。
+
+\DeclareOption* { }
+\ProcessOptions \scan_stop:
+\tl_set:Nx \l_tmpa_tl
+  {
+    scheme = plain
+    \tl_if_exist:NT \g_luatexcn_preclass_options_tl
+      { , \g_luatexcn_preclass_options_tl }
+  }
+\exp_args:NV \PassOptionsToPackage \l_tmpa_tl { luatex-cn }
+\RequirePackage { luatex-cn }

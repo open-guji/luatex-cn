@@ -548,14 +548,12 @@ local function place_textflow_segment(ctx, nodes, layout_map, params, callbacks,
     -- value is derived per segment (bands may differ in height). Nothing is
     -- written back into the registry: styles are shared between segments, and
     -- an inner \样式[grid-height=Y] inside the note must keep its own value.
-    local n_char_gh = nil
     if first_sid and first_sid > 0 then
         textflow_gh = style_registry.get_textflow_grid_height(first_sid)
         local n_char = (not textflow_gh) and style_registry.get_attr(first_sid, "textflow_n_char")
         if n_char and n_char > 0 then
             if ctx.col_height_sp and ctx.col_height_sp > 0 then
-                n_char_gh = math.floor(ctx.col_height_sp / n_char)
-                textflow_gh = n_char_gh
+                textflow_gh = math.floor(ctx.col_height_sp / n_char)
             else
                 texio.write_nl("term and log", "luatex-cn Warning: n-char-per-col ignored: "
                     .. "column height is unknown in this context")

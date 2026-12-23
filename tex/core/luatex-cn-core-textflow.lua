@@ -774,7 +774,7 @@ local function place_textflow_segment(ctx, nodes, layout_map, params, callbacks,
                     end
                 end
             else
-                node_cell_h = helpers.resolve_cell_height(node_info.node, gh, nil, ctx.punct_config)
+                node_cell_h = helpers.resolve_cell_height(node_info.node, gh, nil, ctx.punct_config, ctx.col_height_sp)
             end
 
             -- y_sp calculation: base position uses global grid_height,

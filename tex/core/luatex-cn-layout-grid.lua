@@ -1887,7 +1887,7 @@ local function calculate_kinsoku_action(col_buffer, t_node, ctx, grid_height)
     squeeze_entries[N + 1] = {
         node = t_node,
         cell_height = resolve_cell_height(t_node, grid_height, nil,
-            ctx.punct_config),
+            ctx.punct_config, ctx.col_height_sp),
     }
     local sq = build_column_gaps(squeeze_entries, grid_height)
 

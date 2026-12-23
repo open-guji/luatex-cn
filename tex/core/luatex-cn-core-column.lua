@@ -377,7 +377,8 @@ function column.place_nodes(ctx, start_node, layout_map, params, callbacks)
                 y_sp = g_y_sp,
                 band_y_offset_sp = g_band_y_off,
                 v_scale = v_scale,
-                cell_height = helpers.resolve_cell_height(item.node, grid_height, nil, ctx.punct_config),
+                cell_height = helpers.resolve_cell_height(item.node, grid_height, nil, ctx.punct_config,
+                    ctx.col_height_sp),
                 cell_width = helpers.resolve_cell_width(item.node, nil),
                 -- P2: absolute coordinates
                 x = helpers.compute_x(ctx.cur_col, ctx.cur_page, ctx),

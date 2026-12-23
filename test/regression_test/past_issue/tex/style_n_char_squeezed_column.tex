@@ -1,0 +1,24 @@
+% \样式[n-char-per-col=N]：格高 = 本列列高 ÷ N（与 \夹注[n-char-per-col] 同义）
+% 原书一列里正文 + 夹注共 23 格、压在 20 字的列高里（整列等比压紧）：
+% 正文用 \样式[n-char-per-col=24]、夹注用 \夹注[n-char-per-col=24]，两者字距一致，整列不溢到下一列。
+% 对照：第二列不设，正文溢出换列。
+\documentclass{ltc-guji}
+\setmainfont{TW-Kai}
+\关闭分页
+\无标点模式
+
+\contentSetup{ n-char-per-col = 20 }
+
+\title{压紧列}
+\chapter{压紧列}
+
+\begin{document}
+\begin{正文}
+\begin{段落}[indent=0]
+\样式[n-char-per-col=24]{甲乙丙丁戊己庚辛壬癸子丑寅}\夹注[n-char-per-col=24]{一本云不}\样式[n-char-per-col=24]{卯辰巳午未申酉}
+\end{段落}
+\begin{段落}[indent=0]
+甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥
+\end{段落}
+\end{正文}
+\end{document}

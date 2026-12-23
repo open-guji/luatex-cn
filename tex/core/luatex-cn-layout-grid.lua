@@ -2039,7 +2039,8 @@ local function handle_glyph_node(t, ctx, col_buffer, layout_map, grid_height,
         end
 
         -- Unified layout: resolve cell height and gap
-        local cell_h = resolve_cell_height(t, grid_height, ctx.default_cell_height, ctx.punct_config)
+        local cell_h = resolve_cell_height(t, grid_height, ctx.default_cell_height, ctx.punct_config,
+            ctx.col_height_sp)
         local cell_w = resolve_cell_width(t, ctx.default_cell_width)
         -- Natural mode: 0.1em gap (proportional to font size); grid mode: 0
         local gap = ctx.default_cell_height and 0 or math.floor(cell_h * GAP_RATIO)

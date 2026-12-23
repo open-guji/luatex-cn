@@ -401,8 +401,9 @@ end
 -- @param grid_height (number) Base grid height in sp
 -- @param default_cell_height (number|nil) Fixed cell height (grid mode) or nil (natural mode)
 -- @param punct_config (table|nil) Punctuation config for natural mode fallback
+-- @param col_height_sp (number|nil) Column height in sp (for style n-char-per-col)
 -- @return (number) Cell height in sp
-local function resolve_cell_height(node, grid_height, default_cell_height, punct_config)
+local function resolve_cell_height(node, grid_height, default_cell_height, punct_config, col_height_sp)
     -- 0. 横置西文（\横置）优先于固定格高：旋转 90° 后沿列方向的长度是
     --    字形 advance 宽度，grid 模式若仍按整格分配，字母就无法连排成词
     --    （render 只旋转不改字幅，布局必须同步用 advance 计）。
@@ -416,6 +417,11 @@ local function resolve_cell_height(node, grid_height, default_cell_height, punct
         local style_ch = style_registry.get_grid_height(sid)
         if style_ch and style_ch > 0 then
             return style_ch
+        end
+        -- \样式[n-char-per-col=N]：格高 = 本列列高 ÷ N（原书一列里字数多过每列字数、整列压紧的排法）
+        local n_char = style_registry.get_n_char(sid)
+        if n_char and n_char > 0 and col_height_sp and col_height_sp > 0 then
+            return math.floor(col_height_sp / n_char)
         end
     end
     -- 2. Column-level default (grid mode)

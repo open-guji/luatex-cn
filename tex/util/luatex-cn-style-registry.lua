@@ -115,7 +115,7 @@ local ATTR_GETTERS = {
     "border", "column_border", "band_border", "border_width", "border_color",
     "outer_border", "outer_border_thickness", "outer_border_sep",
     "background_color", "border_shape", "border_margin",
-    "grid_height", "textflow_grid_height",   -- textflow_*: \夹注[grid-height] 层级，非内层 \样式
+    "grid_height", "n_char", "textflow_grid_height",   -- textflow_*: \夹注[grid-height] 层级，非内层 \样式
     "cell_height", "cell_width", "cell_gap",
     "spacing_top", "spacing_bottom", "padding_top", "padding_bottom",
     "column_width", "xshift", "yshift", "auto_width", "width_scale",
@@ -271,7 +271,7 @@ end
 -- @param padding_top (string|nil) e.g., "5pt" — column top padding override
 -- @param padding_bottom (string|nil) e.g., "5pt" — column bottom padding override
 -- @return (table|nil) Extra table for push_content_style, or nil if all params are nil
-function style_registry.make_extra(grid_height, spacing_top, spacing_bottom, xshift, yshift, indent, first_indent, grid_width, padding_top, padding_bottom)
+function style_registry.make_extra(grid_height, spacing_top, spacing_bottom, xshift, yshift, indent, first_indent, grid_width, padding_top, padding_bottom, n_char)
     local constants_mod = package.loaded['core.luatex-cn-constants'] or
         require('core.luatex-cn-constants')
     local extra = {}
@@ -321,6 +321,13 @@ function style_registry.make_extra(grid_height, spacing_top, spacing_bottom, xsh
     if padding_bottom and padding_bottom ~= "" then
         extra.padding_bottom = constants_mod.to_dimen(padding_bottom)
         has_any = true
+    end
+    if n_char and n_char ~= "" then
+        local v = tonumber(n_char)
+        if v and v > 0 then
+            extra.n_char = v
+            has_any = true
+        end
     end
     return has_any and extra or nil
 end

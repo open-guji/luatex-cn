@@ -31,6 +31,8 @@
 
         grid-height .tl_set:N = \l__luatexcn_style_grid_height_tl,
         grid-width .tl_set:N = \l__luatexcn_style_grid_width_tl,
+        % 每列字数：格高 = 本列列高 ÷ N（与 \夹注[n-char-per-col] 同义；显式 grid-height 优先）
+        n-char-per-col .tl_set:N = \l__luatexcn_style_n_char_tl,
 
         spacing-top .tl_set:N = \l__luatexcn_style_spacing_top_tl,
         spacing-bottom .tl_set:N = \l__luatexcn_style_spacing_bottom_tl,
@@ -72,7 +74,8 @@
               \tl_if_empty:NTF \l__luatexcn_style_first_indent_tl { nil } { \l__luatexcn_style_first_indent_tl },
               \tl_if_empty:NTF \l__luatexcn_style_grid_width_tl { nil } { [=[\luaescapestring{\l__luatexcn_style_grid_width_tl}]=] },
               \tl_if_empty:NTF \l__luatexcn_style_padding_top_tl { nil } { [=[\luaescapestring{\l__luatexcn_style_padding_top_tl}]=] },
-              \tl_if_empty:NTF \l__luatexcn_style_padding_bottom_tl { nil } { [=[\luaescapestring{\l__luatexcn_style_padding_bottom_tl}]=] }
+              \tl_if_empty:NTF \l__luatexcn_style_padding_bottom_tl { nil } { [=[\luaescapestring{\l__luatexcn_style_padding_bottom_tl}]=] },
+              \tl_if_empty:NTF \l__luatexcn_style_n_char_tl { nil } { [=[\luaescapestring{\l__luatexcn_style_n_char_tl}]=] }
             )
           )
           tex.print(tostring(style_id))
@@ -126,6 +129,7 @@
         \tl_set:Nn \l__luatexcn_style_font_tl {}
         \tl_set:Nn \l__luatexcn_style_color_tl {}
         \tl_set:Nn \l__luatexcn_style_grid_height_tl {}
+        \tl_set:Nn \l__luatexcn_style_n_char_tl {}
         \tl_set:Nn \l__luatexcn_style_grid_width_tl {}
         \tl_set:Nn \l__luatexcn_style_spacing_top_tl {}
         \tl_set:Nn \l__luatexcn_style_spacing_bottom_tl {}
@@ -148,6 +152,7 @@
         \tl_if_empty:NF \l__luatexcn_style_font_tl { \bool_set_true:N \l__luatexcn_style_has_any_bool }
         \tl_if_empty:NF \l__luatexcn_style_color_tl { \bool_set_true:N \l__luatexcn_style_has_any_bool }
         \tl_if_empty:NF \l__luatexcn_style_grid_height_tl { \bool_set_true:N \l__luatexcn_style_has_any_bool }
+        \tl_if_empty:NF \l__luatexcn_style_n_char_tl { \bool_set_true:N \l__luatexcn_style_has_any_bool }
         \tl_if_empty:NF \l__luatexcn_style_grid_width_tl { \bool_set_true:N \l__luatexcn_style_has_any_bool }
         \tl_if_empty:NF \l__luatexcn_style_spacing_top_tl { \bool_set_true:N \l__luatexcn_style_has_any_bool }
         \tl_if_empty:NF \l__luatexcn_style_spacing_bottom_tl { \bool_set_true:N \l__luatexcn_style_has_any_bool }
@@ -248,6 +253,7 @@
     字体 .tl_set:N = \l__luatexcn_style_font_tl,
     字体颜色 .tl_set:N = \l__luatexcn_style_color_tl,
     格高 .tl_set:N = \l__luatexcn_style_grid_height_tl,
+    每行字数 .tl_set:N = \l__luatexcn_style_n_char_tl,
     格宽 .tl_set:N = \l__luatexcn_style_grid_width_tl,
     上间距 .tl_set:N = \l__luatexcn_style_spacing_top_tl,
     下间距 .tl_set:N = \l__luatexcn_style_spacing_bottom_tl,

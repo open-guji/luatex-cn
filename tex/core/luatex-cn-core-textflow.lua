@@ -566,8 +566,13 @@ local function place_textflow_segment(ctx, nodes, layout_map, params, callbacks,
     -- wins; other nodes of an n-char note get the derived height.
     local function node_style_gh(sid)
         local sgh = style_registry.get_grid_height(sid)
-        if not sgh and n_char_gh and style_registry.get_attr(sid, "textflow_n_char") then
-            return n_char_gh
+        if not sgh and ctx.col_height_sp and ctx.col_height_sp > 0 then
+            -- 每条夹注用自己的 n-char-per-col（相邻两条夹注并成一条流时，
+            -- 后一条的选项不被第一条覆盖，issue #279）
+            local own = style_registry.get_attr(sid, "textflow_n_char")
+            if own and own > 0 then
+                return math.floor(ctx.col_height_sp / own)
+            end
         end
         return sgh or nil
     end

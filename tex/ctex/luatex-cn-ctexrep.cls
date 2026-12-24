@@ -18,7 +18,7 @@
 
 \NeedsTeXFormat{LaTeX2e}
 \RequirePackage{expl3}
-\ProvidesExplClass {luatex-cn-ctexrep} {2026/12/15} {0.4.7}
+\ProvidesExplClass {luatex-cn-ctexrep} {2026/12/24} {0.4.8}
   {luatex-cn substitute for ctexrep}
 % 以替身的文件名登记（否则 LaTeX 警告类名与文件名不符），再记一份 ctexrep，
 % \@ifclassloaded{ctexrep} 照常为真

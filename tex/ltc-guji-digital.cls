@@ -19,7 +19,7 @@
 \RequirePackage{expl3}
 \RequirePackage{l3keys2e}
 \RequirePackage{core/luatex-cn-core-template}
-\ProvidesExplClass {ltc-guji-digital} {2026/12/15} {0.4.7}
+\ProvidesExplClass {ltc-guji-digital} {2026/12/24} {0.4.8}
   {Ancient Chinese Book Digitization Class}
 
 % ============================================================================

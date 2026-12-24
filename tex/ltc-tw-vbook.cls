@@ -18,7 +18,7 @@
 \RequirePackage{expl3}
 \RequirePackage{l3keys2e}
 \RequirePackage{core/luatex-cn-core-template}
-\ProvidesExplClass {ltc-tw-vbook} {2026/12/15} {0.4.7} {Chinese Vertical Book Class (Taiwan)}
+\ProvidesExplClass {ltc-tw-vbook} {2026/12/24} {0.4.8} {Chinese Vertical Book Class (Taiwan)}
 
 % ============================================================================
 % Variables

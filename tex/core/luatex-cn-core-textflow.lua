@@ -548,14 +548,12 @@ local function place_textflow_segment(ctx, nodes, layout_map, params, callbacks,
     -- value is derived per segment (bands may differ in height). Nothing is
     -- written back into the registry: styles are shared between segments, and
     -- an inner \样式[grid-height=Y] inside the note must keep its own value.
-    local n_char_gh = nil
     if first_sid and first_sid > 0 then
         textflow_gh = style_registry.get_textflow_grid_height(first_sid)
         local n_char = (not textflow_gh) and style_registry.get_attr(first_sid, "textflow_n_char")
         if n_char and n_char > 0 then
             if ctx.col_height_sp and ctx.col_height_sp > 0 then
-                n_char_gh = math.floor(ctx.col_height_sp / n_char)
-                textflow_gh = n_char_gh
+                textflow_gh = math.floor(ctx.col_height_sp / n_char)
             else
                 texio.write_nl("term and log", "luatex-cn Warning: n-char-per-col ignored: "
                     .. "column height is unknown in this context")
@@ -566,8 +564,13 @@ local function place_textflow_segment(ctx, nodes, layout_map, params, callbacks,
     -- wins; other nodes of an n-char note get the derived height.
     local function node_style_gh(sid)
         local sgh = style_registry.get_grid_height(sid)
-        if not sgh and n_char_gh and style_registry.get_attr(sid, "textflow_n_char") then
-            return n_char_gh
+        if not sgh and ctx.col_height_sp and ctx.col_height_sp > 0 then
+            -- 每条夹注用自己的 n-char-per-col（相邻两条夹注并成一条流时，
+            -- 后一条的选项不被第一条覆盖，issue #279）
+            local own = style_registry.get_attr(sid, "textflow_n_char")
+            if own and own > 0 then
+                return math.floor(ctx.col_height_sp / own)
+            end
         end
         return sgh or nil
     end

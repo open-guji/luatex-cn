@@ -1,0 +1,19 @@
+% Issue #279: 相邻两条夹注并成一条文本流时，后一条的 n-char-per-col 被第一条覆盖
+% 修复前: 第二条夹注行距取第一条的（15 字），列底的正文被挤到下一列
+% 修复后: 每条夹注取自己的 n-char-per-col；没设该键的文档输出不变
+\documentclass{ltc-guji}
+\setmainfont{TW-Kai}
+\关闭分页
+\无标点模式
+
+\contentSetup{ n-char-per-col = 15 }
+
+\title{相邻夹注}
+\chapter{相邻夹注}
+
+\begin{document}
+\begin{正文}
+正文一二三四五
+\夹注{甲乙丙丁戊己庚辛壬癸甲乙丙丁戊己庚辛壬癸}\夹注[n-char-per-col=20]{子丑寅卯辰巳午未申酉戌亥子丑寅卯辰巳午未}列底正文
+\end{正文}
+\end{document}
